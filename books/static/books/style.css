@@ -1169,9 +1169,9 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .avatar--xl { width: 112px; height: 112px; }
 .avatar--xl svg { width: 72px; height: 72px; stroke-width: 1.9; }
 
-/* ---- profile header band (32px gutters, like the diary header) ---- */
+/* ---- profile header band (same max width as "Recently read" below it) ---- */
 .profile-hero { background: var(--bg-hero); padding: 43px 0 68px; }
-.profile-hero__inner { display: flex; align-items: center; gap: 25px; padding: 0 32px; }
+.profile-hero__inner { display: flex; align-items: center; gap: 25px; }
 
 .profile__name {
   margin: 0;
@@ -1495,7 +1495,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 
   /* ---- profile + edit profile (no phone mockup yet: a sensible default) ---- */
   .profile-hero { padding: 24px 0 26px; }
-  .profile-hero__inner { flex-wrap: wrap; gap: var(--space-4); padding: 0 var(--gutter); }
+  .profile-hero__inner { flex-wrap: wrap; gap: var(--space-4); }
   .avatar--xl { width: 80px; height: 80px; }
   .avatar--xl svg { width: 52px; height: 52px; }
   .profile__name { flex: 1; font-size: 34px; }
