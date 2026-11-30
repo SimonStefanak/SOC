@@ -22,6 +22,7 @@
   --gold-ink: #171717; /* text on gold */
   --hint:   #3b4a63;   /* placeholders */
   --neutral: #343b3e;  /* shelf select for any status but "Reading" (not in the mockup) */
+  --danger: #e5484d;   /* delete account */
   /* the calendar mockup uses its own grey ramp */
   --cal-text:  #e3e6e8;   /* day numbers, button labels */
   --cal-dim:   #9aa0a6;   /* weekday headings, phone footer text */
@@ -921,9 +922,20 @@ a.btn-outline { display: inline-flex; align-items: center; }
    Django additions (not in the static mockup)
    ========================================================= */
 
-/* the avatar is a logout button when signed in */
-.nav__form { display: flex; margin: 0; }
-button.nav__avatar { padding: 0; border: 0; font: inherit; cursor: pointer; }
+/* signed in, the avatar links to your profile (log out lives on Edit profile) */
+.nav__avatar { transition: box-shadow var(--ease); }
+.nav__avatar:hover,
+.nav__avatar[aria-current="page"] { box-shadow: 0 0 0 2px var(--bg-nav), 0 0 0 4px var(--gold); }
+
+/* visually hidden, still read out */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* flash messages under the nav ("Review saved.", errors) */
 .messages { margin: 0; padding: 0; list-style: none; }
@@ -1147,6 +1159,129 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .diary__empty { margin: 16px 0; color: var(--text-muted); }
 
 /* =========================================================
+   Profile + edit profile
+   Measured from the Figma frames "Desktop - 1" and "Desktop - 2".
+   ========================================================= */
+
+/* round avatar, used large on both pages */
+.avatar { display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: var(--mist); color: var(--coal); }
+.avatar svg { fill: none; stroke: currentColor; stroke-linecap: round; }
+.avatar--xl { width: 112px; height: 112px; }
+.avatar--xl svg { width: 72px; height: 72px; stroke-width: 1.9; }
+
+/* ---- profile header band (32px gutters, like the diary header) ---- */
+.profile-hero { background: var(--bg-hero); padding: 43px 0 68px; }
+.profile-hero__inner { display: flex; align-items: center; gap: 25px; padding: 0 32px; }
+
+.profile__name {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+/* small dark pill, sits next to the name */
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--coal);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ease);
+}
+.btn-pill:hover { background: var(--neutral); }
+
+.profile-stats { display: flex; gap: 24px; margin: 0 0 0 auto; padding: 0; list-style: none; text-align: center; }
+.profile-stats li { display: flex; flex-direction: column; gap: 8px; }
+.profile-stats strong { font-size: 26px; font-weight: 600; line-height: 1; color: var(--text-strong); }
+.profile-stats span { font-size: var(--fs-byline); line-height: 1; color: var(--text); }
+
+/* ---- "Recently read" ---- */
+.profile-shelf { flex: 1; background: var(--coal); padding: 45px 0 48px; }
+.profile-shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: 15px; }
+.profile-shelf__head .section__title { margin: 0; }
+.profile-shelf__head .link { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+/* six cards at full width, fewer as the screen narrows */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* the To-read card with your rating instead of a date; the band is coal, so the cards are slate */
+.profile-grid .tbr-card { background: var(--bg-hero); }
+.tbr-card__rating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--gold);
+}
+.tbr-card__rating svg { width: 11px; height: 11px; fill: currentColor; }
+
+/* ---- edit profile ---- */
+.settings { flex: 1; background: var(--bg-hero); padding: 40px 0 85px; }
+.settings__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); width: min(457px, 100%); margin-bottom: 28px; }
+.settings__title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 1.1; color: var(--text-strong); }
+.settings__head .link { font-size: var(--fs-md); color: var(--text-muted); }
+.settings__head .link:hover { color: var(--text-strong); }
+
+/* the button is right-aligned to the field column below it */
+.settings__pic { display: flex; align-items: center; gap: var(--space-5); width: min(457px, 100%); margin-bottom: 21px; }
+.settings__pic .btn-gold { margin-left: auto; }
+.btn-gold:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+.settings__form { width: min(457px, 100%); margin-bottom: 32px; }
+.settings__legend { margin: 0 0 7px; font-size: var(--fs-xs); font-weight: 700; line-height: 15px; color: var(--text-strong); }
+.settings__save { margin-top: 19px; }
+/* the three password boxes are one group, so they sit closer together */
+.settings__form--password .field + .field { margin-top: 12px; }
+.settings__form--password .field input { margin-top: 0; }
+
+.settings__logout { margin: 0; }
+
+/* kept apart from the save buttons so it cannot be hit by habit */
+.danger {
+  width: min(457px, 100%);
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.danger__title { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 20px; color: var(--danger); }
+.danger__text { margin: 6px 0 14px; font-size: var(--fs-md); line-height: 19px; color: var(--text-muted); }
+.danger .field { margin-bottom: 14px; }
+.btn-danger {
+  height: 40px;
+  padding: 0 20px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
+}
+.btn-danger:hover { background: var(--danger); color: var(--white); }
+
+/* =========================================================
    Phone tab bar + phone-only affordances
    Hidden above the phone breakpoint; the rules that show them are below.
    ========================================================= */
@@ -1357,6 +1492,24 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .cal--month .cal__weeks,
   .cal--week .cal__weekdays,
   .cal--week .cal__weeks { min-width: 620px; }
+
+  /* ---- profile + edit profile (no phone mockup yet: a sensible default) ---- */
+  .profile-hero { padding: 24px 0 26px; }
+  .profile-hero__inner { flex-wrap: wrap; gap: var(--space-4); padding: 0 var(--gutter); }
+  .avatar--xl { width: 80px; height: 80px; }
+  .avatar--xl svg { width: 52px; height: 52px; }
+  .profile__name { flex: 1; font-size: 34px; }
+  .btn-pill { height: 36px; padding: 0 16px; }
+  .profile-stats { flex-basis: 100%; margin: 0; gap: 28px; text-align: left; }
+  .profile-stats li { gap: 4px; }
+  .profile-stats strong { font-size: var(--fs-section); }
+  .profile-stats span { font-size: var(--fs-md); }
+  .profile-shelf { padding: 24px 0 28px; }
+  .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  .settings { padding: 24px 0 32px; }
+  .settings__title { font-size: 34px; }
+  .settings__pic { gap: 20px; }
 
   /* ---- log in / create account ---- */
   .auth { min-height: 0; padding: var(--space-6) 0 48px; }

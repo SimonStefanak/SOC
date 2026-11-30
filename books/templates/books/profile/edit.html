@@ -1,0 +1,87 @@
+{% extends "books/base.html" %}
+{% block title %}Edit profile{% endblock %}
+
+{% block content %}
+<section class="settings">
+  <div class="container">
+    <div class="settings__head">
+      <h1 class="settings__title">Edit profile</h1>
+      <a class="link" href="{% url 'profile' %}">Back to profile</a>
+    </div>
+
+    <!-- Profile picture: not built yet, so the button is shown but does nothing. -->
+    <div class="settings__pic">
+      <span class="avatar avatar--xl" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg></span>
+      <button type="button" class="btn-gold" disabled title="Coming soon">Change profile pic</button>
+    </div>
+
+    <!-- Each block is its own POST; the hidden "form" field tells the view which one. -->
+    <form class="settings__form" action="{% url 'edit_profile' %}" method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="form" value="account">
+      {% with f=account_form %}
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ f.email.value|default_if_none:'' }}" placeholder="you@example.com"
+               autocomplete="email" required{% if f.email.errors %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
+        {% if f.email.errors %}<p class="field__error" id="email-error">{{ f.email.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" value="{{ f.username.value|default_if_none:'' }}"
+               autocomplete="username" maxlength="150" required{% if f.username.errors %} aria-invalid="true" aria-describedby="username-error"{% endif %}>
+        {% if f.username.errors %}<p class="field__error" id="username-error">{{ f.username.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+      <button type="submit" class="btn-gold settings__save">Save changes</button>
+    </form>
+
+    <form class="settings__form settings__form--password" action="{% url 'edit_profile' %}" method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="form" value="password">
+      <h2 class="settings__legend">Change password</h2>
+      {% with f=password_form %}
+      <div class="field">
+        <label class="sr-only" for="old-password">Old password</label>
+        <input type="password" id="old-password" name="old_password" placeholder="Old password" autocomplete="current-password"
+               required{% if f.old_password.errors %} aria-invalid="true" aria-describedby="old-password-error"{% endif %}>
+        {% if f.old_password.errors %}<p class="field__error" id="old-password-error">{{ f.old_password.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="sr-only" for="new-password">New password</label>
+        <input type="password" id="new-password" name="new_password1" placeholder="New password" autocomplete="new-password"
+               required{% if f.new_password1.errors %} aria-invalid="true" aria-describedby="new-password-error"{% endif %}>
+        {% if f.new_password1.errors %}<p class="field__error" id="new-password-error">{{ f.new_password1.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="sr-only" for="new-password-2">Repeat new password</label>
+        <input type="password" id="new-password-2" name="new_password2" placeholder="Repeat new password" autocomplete="new-password"
+               required{% if f.new_password2.errors %} aria-invalid="true" aria-describedby="new-password-2-error"{% endif %}>
+        {% if f.new_password2.errors %}<p class="field__error" id="new-password-2-error">{{ f.new_password2.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+      <button type="submit" class="btn-gold settings__save">Update password</button>
+    </form>
+
+    <form class="settings__logout" action="{% url 'logout' %}" method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn-pill">Log out</button>
+    </form>
+
+    <!-- kept apart from the save buttons, and it asks for your password -->
+    <form class="danger" action="{% url 'edit_profile' %}" method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="form" value="delete">
+      <h2 class="danger__title">Delete account</h2>
+      <p class="danger__text">This removes your diary, reviews and ratings. It cannot be undone.</p>
+      <div class="field">
+        <label for="delete-password">Type your password to confirm</label>
+        <input type="password" id="delete-password" name="password" autocomplete="current-password"
+               required{% if delete_form.password.errors %} aria-invalid="true" aria-describedby="delete-password-error"{% endif %}>
+        {% if delete_form.password.errors %}<p class="field__error" id="delete-password-error">{{ delete_form.password.errors|join:" " }}</p>{% endif %}
+      </div>
+      <button type="submit" class="btn-danger">Delete account</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -16,4 +16,6 @@ urlpatterns = [
     path("finished/", views.finished, name="finished"),
     path("liked/", views.liked, name="liked"),
     path("calendar/", views.calendar, name="calendar"),
+    path("profile/", views.profile, name="profile"),
+    path("profile/edit/", views.edit_profile, name="edit_profile"),
 ]

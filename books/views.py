@@ -2,8 +2,9 @@ import re
 from datetime import date, timedelta
 
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import redirect_to_login
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
@@ -14,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
-from .forms import RegisterForm, ReviewForm, ShelfForm
+from .forms import AccountForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm
 from .models import Book, Genre, UserBook
 
 
@@ -533,3 +534,60 @@ def register(request):
         form = RegisterForm()
 
     return render(request, "registration/register.html", {"form": form, "next": next_url})
+
+
+# ---------- Profile ----------
+
+@login_required
+def profile(request):
+    """Your profile: name, a couple of numbers and the last six books you finished."""
+    finished = UserBook.objects.filter(user=request.user, status=UserBook.Status.READ)
+    return render(request, "books/profile/index.html", {
+        "finished_count": finished.count(),
+        "this_year_count": finished.filter(date_finished__year=timezone.localdate().year).count(),
+        "recent": finished.select_related("book")
+                          .order_by(F("date_finished").desc(nulls_last=True), "-updated_at")[:6],
+    })
+
+
+@login_required
+def edit_profile(request):
+    """Edit profile. Each block on the page is its own form; the hidden "form"
+    field says which one was sent. The profile picture isn't built yet."""
+    user = request.user
+    account_form = AccountForm(instance=user)
+    password_form = PasswordChangeForm(user)
+    delete_form = DeleteAccountForm(user)
+
+    if request.method == "POST":
+        which = request.POST.get("form")
+        if which == "account":
+            account_form = AccountForm(request.POST, instance=user)
+            if account_form.is_valid():
+                account_form.save()
+                messages.success(request, "Profile saved.")
+                return redirect("edit_profile")
+        elif which == "password":
+            password_form = PasswordChangeForm(user, request.POST)
+            if password_form.is_valid():
+                password_form.save()
+                update_session_auth_hash(request, password_form.user)  # stay logged in
+                messages.success(request, "Password updated.")
+                return redirect("edit_profile")
+        elif which == "delete":
+            delete_form = DeleteAccountForm(user, request.POST)
+            if delete_form.is_valid():
+                logout(request)
+                user.delete()   # UserBook rows go with it (on_delete=CASCADE)
+                messages.success(request, "Your account has been deleted.")
+                return redirect("home")
+
+        if which == "account":
+            # a failed save must not leave the new username in the nav and heading
+            user.refresh_from_db()
+
+    return render(request, "books/profile/edit.html", {
+        "account_form": account_form,
+        "password_form": password_form,
+        "delete_form": delete_form,
+    })

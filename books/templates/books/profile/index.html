@@ -1,0 +1,51 @@
+{% extends "books/base.html" %}
+{% load book_extras %}
+{% block title %}{{ user.username }}{% endblock %}
+
+{% block content %}
+<section class="profile-hero">
+  <div class="profile-hero__inner">
+    <!-- the profile picture isn't built yet: everyone gets the placeholder -->
+    <span class="avatar avatar--xl" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg></span>
+    <h1 class="profile__name">{{ user.username }}</h1>
+    <a class="btn-pill" href="{% url 'edit_profile' %}">Edit</a>
+
+    <ul class="profile-stats">
+      <li><strong>{{ finished_count }}</strong><span>book{{ finished_count|pluralize }}</span></li>
+      <li><strong>{{ this_year_count }}</strong><span>this year</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="profile-shelf">
+  <div class="container">
+    <div class="profile-shelf__head">
+      <h2 class="section__title">Recently read</h2>
+      {% if finished_count > recent|length %}<a class="link" href="{% url 'finished' %}">See all</a>{% endif %}
+    </div>
+
+    {% if recent %}
+    <ul class="profile-grid">
+      {% for entry in recent %}
+      <li>
+        <article class="tbr-card">
+          <a class="tbr-card__link" href="{% url 'book' entry.book.pk %}">
+            <div class="cover tbr-card__cover" style="view-transition-name: cover-{{ entry.book.pk }}">
+              {% if entry.book.image_url %}<img src="{{ entry.book.image_url }}" alt="" loading="lazy">{% else %}Cover{% endif %}
+            </div>
+            <h3 class="tbr-card__title" title="{{ entry.book.title }}">{{ entry.book.title|short_title }}</h3>
+            <p class="tbr-card__author">{{ entry.book.author }}</p>
+            {% if entry.rating %}
+            <p class="tbr-card__rating"><svg aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Your rating: </span>{{ entry.rating }}</p>
+            {% endif %}
+          </a>
+        </article>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="shelf-empty">No finished books yet. Mark a book as finished and it will show up here.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

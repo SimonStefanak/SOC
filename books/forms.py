@@ -51,3 +51,36 @@ class RegisterForm(UserCreationForm):
         if get_user_model().objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("An account with this email already exists.")
         return email
+
+
+class AccountForm(forms.ModelForm):
+    """Edit profile: change email and username (both stay unique, like on sign-up)."""
+
+    email = forms.EmailField(max_length=254)
+
+    class Meta:
+        model = get_user_model()
+        fields = ["email", "username"]
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        taken = get_user_model().objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return email
+
+
+class DeleteAccountForm(forms.Form):
+    """Deleting the account asks for the password, so it can't happen by accident."""
+
+    password = forms.CharField(widget=forms.PasswordInput)
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("That password isn't right.")
+        return password
