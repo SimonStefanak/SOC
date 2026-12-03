@@ -1,4 +1,7 @@
 from django.conf import settings
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -74,6 +77,12 @@ class BookGenre(models.Model):
         return f"{self.book} - {self.genre}"
 
 
+def validate_half_star(value):
+    """Ratings go in half stars: 0.5, 1, 1.5 ... 5."""
+    if value is not None and (value * 2) % 1 != 0:
+        raise ValidationError("Ratings go in half stars (for example 3 or 3.5).")
+
+
 class UserBook(models.Model):
     """One row per (user, book): reading status, dates, rating and review."""
 
@@ -87,9 +96,10 @@ class UserBook(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices)
     owned = models.BooleanField(default=False)
     favorite = models.BooleanField(default=False)
-    rating = models.PositiveSmallIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )  # 1-5 stars
+    rating = models.DecimalField(
+        max_digits=2, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.5")), MaxValueValidator(Decimal("5")), validate_half_star],
+    )  # 0.5-5 stars, in half stars
     review_text = models.TextField(null=True, blank=True)
     date_started = models.DateField(null=True, blank=True)
     date_finished = models.DateField(null=True, blank=True)

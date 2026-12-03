@@ -30,11 +30,6 @@
   --avatar-bg: #474849;   /* nav avatar on phone */
   --cal-faint: #5f656b;   /* out-of-month days, button outlines */
   --cal-line:  #343b3e;   /* grid lines */
-  /* one colour per book; gold means "currently reading" */
-  --cal-blue:   #8ab4f8;
-  --cal-green:  #81c995;
-  --cal-purple: #c58af9;
-  --cal-cyan:   #78d9ec;
 
   /* roles */
   --bg-nav:     var(--coal);
@@ -298,36 +293,52 @@ main { flex: 1; display: flex; flex-direction: column; }
   color: var(--text-strong);
 }
 
-/* shelf status select */
-.status {
-  --status-bg: var(--neutral);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 48px;
-  padding: 0 40px 2px 14px;
+/* shelf status: Want / Reading / Finished. At most one is active.
+   Chunky rounded icons, all drawn to one rule (same box, same 3.8px stroke),
+   spread across the shelf column: plus left, book centre, tick right.
+   Grey until chosen, gold when active; the name shows above on hover. */
+.shelf__status { display: flex; justify-content: space-between; align-items: center; height: 56px; margin: 2px 0; }
+.shelf__status button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-lg);
-  background-color: var(--status-bg);
-  background-image: var(--chevron);
-  background-repeat: no-repeat;
-  background-position: right 16px top 17px;
-  background-size: 12px;
-  color: var(--text-strong);
-  font: inherit;
-  font-size: var(--fs-ctl);
-  font-weight: 600;
+  background: none;
+  color: var(--text);
   cursor: pointer;
-  transition: background-color var(--ease);
 }
-.status[data-status="reading"] {
-  --status-bg: var(--gold);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23171717' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  color: var(--gold-ink);
+.shelf__status svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; }
+/* the plus and the tick are single lines, so they get a heavier stroke than the book's outline */
+.shelf__status button[data-status="to_read"] svg,
+.shelf__status button[data-status="read"] svg { stroke-width: 5; }
+.shelf__status button:hover { color: var(--text-strong); }
+.shelf__status button[aria-pressed="true"],
+.shelf__status button[aria-pressed="true"]:hover { color: var(--gold); }
+
+/* hover label, so the icons are not a guessing game */
+.shelf__status button::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 5;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--coal);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
 }
-.status:hover { filter: brightness(1.1); }
-.status option { color: #111; background: #fff; font-weight: 400; }
+.shelf__status button:hover::after,
+.shelf__status button:focus-visible::after { opacity: 1; }
 
 /* start / finish dates in one field.
    data-step: "start" = only the start date is shown, "finish" = start + empty finish, "done" = both */
@@ -386,6 +397,19 @@ main { flex: 1; display: flex; flex-direction: column; }
 .like svg { width: 37px; height: 34px; stroke-width: 1.8; overflow: visible; }
 .rate__star.is-on { color: var(--gold); }
 .rate__star.is-on svg { fill: currentColor; }
+/* half stars: a gold copy of the star sits on top, clipped to show none, half or all of it */
+.rate__star { position: relative; }
+.rate__star .rate__f {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  fill: var(--gold);
+  stroke: var(--gold);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.rate__star.is-half .rate__f { clip-path: inset(0 50% 0 0); }
+.rate__star.is-on .rate__f { clip-path: inset(0 0 0 0); }
 .like[aria-pressed="true"] { color: var(--gold); }
 .like[aria-pressed="true"] svg { fill: currentColor; stroke: none; }
 
@@ -628,9 +652,13 @@ main { flex: 1; display: flex; flex-direction: column; }
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 15px;
-  color: var(--gold);
+  color: var(--text-strong);   /* collective (catalog) rating: white; personal ratings are orange */
 }
 .book-card__rating svg { width: 11px; height: 11px; fill: currentColor; }
+/* search results sit on light cards, where white would vanish: use the card's own text colour */
+.search-results .book-card__rating { color: inherit; }
+/* the catalog rating on the series cards ("Book 2 · ★ 4.4") */
+.tbr-card__public { color: var(--text-strong); }
 /* homepage cards: dark card, light text and a light dashed placeholder (search results keep the light cards) */
 .home-shelves .book-card { background: var(--slate); color: var(--mist); }
 /* long titles: never more than two lines on a card (short_title already trims most) */
@@ -737,168 +765,6 @@ main { flex: 1; display: flex; flex-direction: column; }
 .filters__submit { align-self: flex-end; height: 44px; }
 .js .filters__submit { display: none; }
 .shelf-page .shelf-empty { margin-top: var(--space-5); }
-
-/* =========================================================
-   Calendar
-   Measured from the "Calendar" mockup (1440 wide, 1152 content column).
-   ========================================================= */
-.cal-page { flex: 1; background: var(--bg-hero); padding: 40px 0 64px; }
-
-/* ---- toolbar ---- */
-.cal__toolbar { display: flex; align-items: center; gap: var(--space-2); height: 36px; }
-.cal__nav { display: flex; align-items: center; gap: var(--space-2); }
-.cal__title {
-  margin: 0 auto 0 0;
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  line-height: 36px;
-  color: var(--text-strong);
-}
-
-/* outlined pill, shared by "Today" and the view picker */
-.btn-outline {
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--cal-faint);
-  border-radius: 6px;
-  background: none;
-  color: var(--cal-text);
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color var(--ease);
-}
-.btn-outline:hover { background: rgb(215 222 223 / 0.08); }
-
-.cal__view {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100px;
-  padding: 0 38px 0 17px;
-  text-align: left;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%23e3e6e8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 17px center;
-  background-size: 16px;
-}
-.cal__view option { color: #111; background: #fff; }
-
-.cal__arrow {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--cal-text);
-  cursor: pointer;
-  transition: background-color var(--ease);
-}
-.cal__arrow:hover { background: rgb(215 222 223 / 0.08); }
-.cal__arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* ---- month grid ---- */
-.cal { margin-top: 16px; }
-
-.cal__weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  padding-bottom: 15px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 16px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  text-align: center;
-  color: var(--cal-dim);
-}
-
-.cal__weeks { border: 1px solid var(--cal-line); border-bottom: 0; }
-
-/* each week stacks a border layer under a content grid, so one bar can span
-   several days while the day cells keep their own borders */
-.cal__week { position: relative; min-height: 128px; }
-.cal__cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
-.cal__cell { border-right: 1px solid var(--cal-line); border-bottom: 1px solid var(--cal-line); }
-.cal__cell:last-child { border-right: 0; }
-
-.cal__layout {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: 36px repeat(3, 26px);
-}
-
-.cal__date {
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 3px;
-  font-size: var(--fs-md);
-  line-height: 1;
-  color: var(--cal-text);
-}
-.cal__date--out { color: var(--cal-faint); }
-
-.cal__today {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--gold);
-  color: var(--gold-ink);
-  font-weight: 600;
-}
-
-/* ---- book bars ---- */
-.cal__bar {
-  align-self: start;
-  min-width: 0;
-  height: 22px;
-  margin: 0 4px;
-  padding: 0 8px;
-  border-radius: 4px;
-  background: var(--cal-bar, var(--mist));
-  color: var(--coal);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  line-height: 22px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: filter var(--ease);
-}
-.cal__bar:hover { filter: brightness(1.08); }
-/* a book that runs past the end of the week keeps going, so that end sits flush */
-.cal__bar--open-start { margin-left: 1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.cal__bar--open-end { margin-right: 1px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-
-.cal__bar--blue    { --cal-bar: var(--cal-blue); }
-.cal__bar--green   { --cal-bar: var(--cal-green); }
-.cal__bar--purple  { --cal-bar: var(--cal-purple); }
-.cal__bar--cyan    { --cal-bar: var(--cal-cyan); }
-.cal__bar--reading { --cal-bar: var(--gold); }
-
-/* ---- Django additions for the calendar ---- */
-a.btn-outline { display: inline-flex; align-items: center; }
-.cal__view-form { display: flex; margin: 0; }
-.cal__view-submit { margin-left: var(--space-2); }
-.js .cal__view-submit { display: none; }    /* site.js submits on change */
-/* more than three books in a week: extra rows grow the week instead of overflowing */
-.cal__layout { grid-auto-rows: 26px; padding-bottom: 6px; }
-/* week view: one tall row; day view: a single column */
-.cal--week .cal__week { min-height: 360px; }
-.cal--day .cal__weekdays,
-.cal--day .cal__cells,
-.cal--day .cal__layout { grid-template-columns: 1fr; }
-.cal--day .cal__week { min-height: 360px; }
-.cal--day .cal__date { justify-content: flex-start; padding-left: var(--space-3); }
-.cal__empty { margin: var(--space-4) 0 0; color: var(--text-muted); }
 
 /* =========================================================
    Homepage: Django additions (empty states, inline form)
@@ -1062,28 +928,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .diary-page { flex: 1; display: flex; flex-direction: column; background: var(--bg-hero); }
 .diary-head { padding: 30px 0 24px; }
 .diary-head__inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-/* the month grid follows the header band directly */
-.diary-page .cal-page { padding-top: 0; }
-
-/* List / Calendar switch */
-.seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-lg); background: var(--coal); }
-.seg > * {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  cursor: pointer;
-}
-.seg > *:hover { color: var(--text-strong); }
-.seg .is-on,
-.seg .is-on:hover { background: var(--mist); color: var(--gold-ink); font-weight: 600; }
 
 /* the list: a full-width coal band, rows aligned to the page column */
 .diary { flex: 1; padding: 16px 0 13px; background: var(--coal); }
@@ -1400,7 +1244,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .shelf .cover { grid-area: 1 / 1 / 3 / 2; --cover-w: 112px; }
   .book__head { grid-area: 1 / 2 / 2 / 3; }
   .genres { grid-area: 2 / 2 / 3 / 3; align-self: start; margin: 6px 0 0; }
-  .status { grid-area: 3 / 1 / 4 / 3; margin-top: 20px; }
+  .shelf__status { grid-area: 3 / 1 / 4 / 3; margin-top: 18px; }
   .shelf__login { grid-area: 3 / 1 / 4 / 3; margin-top: 20px; }
   .shelf__field:not(.shelf__field--rating) { grid-area: 4 / 1 / 5 / 3; margin-top: 14px; }
   .shelf__field--rating { grid-area: 5 / 1 / 6 / 3; margin-top: 13px; }
@@ -1469,7 +1313,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 
   /* ---- calendar list view ("diary"): one slate page, rows stacked ---- */
   .diary-head { padding: 24px 0 0; }
-  .diary-page .cal-page { padding-top: var(--space-5); }
   .diary { padding: 0 0 26px; background: none; }
   .diary__head { display: none; }
   .diary__head + .diary__group,
@@ -1512,17 +1355,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   /* ---- search ---- */
   .search-hero { padding: var(--space-6) 0 var(--space-5); }
   .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-
-  /* ---- calendar: the month grid can't shrink, so it scrolls sideways ---- */
-  .cal-page { padding: var(--space-5) 0 var(--space-6); }
-  .cal__toolbar { flex-wrap: wrap; height: auto; row-gap: var(--space-3); }
-  .cal__title { order: -1; flex: 1 0 100%; margin: 0; font-size: var(--fs-byline); line-height: 1.2; }
-  .cal__view-form { margin-left: auto; }
-  .cal { overflow-x: auto; }
-  .cal--month .cal__weekdays,
-  .cal--month .cal__weeks,
-  .cal--week .cal__weekdays,
-  .cal--week .cal__weeks { min-width: 620px; }
 
   /* ---- profile + edit profile (no phone mockup yet: a sensible default) ---- */
   .profile-hero { padding: 24px 0 26px; }

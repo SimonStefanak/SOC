@@ -57,22 +57,46 @@
   var stars = Array.prototype.slice.call(box.querySelectorAll(".rate__star"));
   var rating = Number(box.dataset.rating) || 0;
 
+
+  /* Half stars: the left half of a star means x.5, the right half a whole star.
+     Keyboard: Enter/Space on a star gives the whole star, arrow keys move by half. */
+  function starValue(star, event) {
+    var value = Number(star.dataset.value);
+    // a keyboard "click" (Enter/Space) has no pointer position: whole star
+    var fromKeyboard = event && event.type === "click" && event.detail === 0;
+    if (event && !fromKeyboard && typeof event.clientX === "number") {
+      var box = star.getBoundingClientRect();
+      if (event.clientX - box.left < box.width / 2) value -= 0.5;
+    }
+    return value;
+  }
   function paintStars(upTo) {
-    stars.forEach(function (star) {
-      star.classList.toggle("is-on", Number(star.dataset.value) <= upTo);
+    stars.forEach(function (s) {
+      var v = Number(s.dataset.value);
+      s.classList.toggle("is-on", v <= upTo);
+      s.classList.toggle("is-half", v - 0.5 === upTo);
     });
   }
 
+  function setRating(next) {
+    rating = next;
+    stars.forEach(function (s) { s.setAttribute("aria-pressed", String(Number(s.dataset.value) === rating)); });
+    paintStars(rating);
+    stars.forEach(function (s, i) { if (i < Math.ceil(rating)) pop(s, i * 45); });
+    save({ rating: rating || "" });
+  }
+
   stars.forEach(function (star) {
-    var value = Number(star.dataset.value);
-    star.addEventListener("mouseenter", function () { paintStars(value); });
+    star.addEventListener("mousemove", function (e) { paintStars(starValue(star, e)); });
     star.addEventListener("mouseleave", function () { paintStars(rating); });
-    star.addEventListener("click", function () {
-      rating = rating === value ? 0 : value;   // click the same star again to clear
-      stars.forEach(function (s) { s.setAttribute("aria-pressed", String(Number(s.dataset.value) === rating)); });
-      paintStars(rating);
-      stars.forEach(function (s, i) { if (i < rating) pop(s, i * 45); });
-      save({ rating: rating || "" });
+    star.addEventListener("click", function (e) {
+      var value = starValue(star, e);
+      setRating(rating === value ? 0 : value);   // the same value again clears it
+    });
+    star.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      setRating(Math.min(5, Math.max(0, rating + (e.key === "ArrowRight" ? 0.5 : -0.5))));
     });
   });
 

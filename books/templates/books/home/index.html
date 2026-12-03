@@ -14,7 +14,6 @@
 
       <div class="current__body">
         <div class="current__text">
-          <p class="eyebrow">Currently reading</p>
           <h1 class="book__title current__title">{{ current.book.title }}</h1>
           <p class="current__author">{{ current.book.author }}</p>
           {% if current.date_started %}<p class="current__since">Reading since {{ current.date_started|date:"j F Y" }}</p>{% endif %}
@@ -33,7 +32,7 @@
            without leaving the homepage. Each change saves in the background
            (home.js -> quick_update), so the form itself is never submitted. -->
       <form class="review-form current__review" action="{% url 'quick_update' current.book.pk %}" method="post"
-            data-quick-url="{% url 'quick_update' current.book.pk %}" data-rating="{{ current.rating|default_if_none:'' }}">
+            data-quick-url="{% url 'quick_update' current.book.pk %}" data-rating="{{ current.rating|rating_num }}">
         {% csrf_token %}
         <label for="home-review">Your review</label>
         <textarea id="home-review" name="review_text" placeholder="What did you think?">{{ current.review_text|default_if_none:'' }}</textarea>
@@ -41,9 +40,9 @@
         <div class="shelf__field shelf__field--rating">
           <span class="shelf__label" id="home-rating-label">Your rating</span>
           <div class="shelf__rate">
-            <div class="rate" role="group" aria-labelledby="home-rating-label">
-              {% for i, on in current.rating|star_range %}
-              <button type="button" class="rate__star{% if on %} is-on{% endif %}" data-value="{{ i }}" aria-label="{{ i }} star{{ i|pluralize }}" aria-pressed="{% if i == current.rating %}true{% else %}false{% endif %}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>
+            <div class="rate" role="group" aria-labelledby="home-rating-label" title="Click the left half of a star for a half star">
+              {% for i, state in current.rating|star_states %}
+              <button type="button" class="rate__star{% if state %} is-{{ state }}{% endif %}" data-value="{{ i }}" aria-label="{{ i }} star{{ i|pluralize }}" aria-pressed="{% if i == current.rating %}true{% else %}false{% endif %}"><svg class="rate__o" aria-hidden="true"><use href="#i-star"/></svg><svg class="rate__f" aria-hidden="true"><use href="#i-star"/></svg></button>
               {% endfor %}
             </div>
             <button type="button" class="like" aria-label="Like this book" aria-pressed="{% if current.favorite %}true{% else %}false{% endif %}">
@@ -59,7 +58,6 @@
     <article class="current">
       <div class="current__body">
         <div class="current__text">
-          <p class="eyebrow">Currently reading</p>
           <h1 class="book__title current__title">Nothing on the go</h1>
           <p class="current__note">Set a book to “Reading” on its page and it will show up here.</p>
         </div>

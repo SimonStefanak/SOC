@@ -75,3 +75,22 @@ def short_title(title, limit=TITLE_LIMIT):
             cut = cut.rsplit(" ", 1)[0]
         title = cut.rstrip(" ,;:.-–—(") + "…"
     return title
+
+
+@register.filter
+def star_states(rating):
+    """[(1, "on"), ..., (4, "half"), (5, "")] for the interactive rating stars."""
+    try:
+        rating = float(rating or 0)
+    except (TypeError, ValueError):
+        rating = 0
+    return [(i, "on" if i <= rating else "half" if i - 0.5 == rating else "") for i in range(1, 6)]
+
+
+@register.filter
+def rating_num(value):
+    """A rating as plain text: 4 -> "4", 3.5 -> "3.5" (never "4.0", never "3,5")."""
+    if value is None or value == "":
+        return ""
+    number = float(value)
+    return str(int(number)) if number.is_integer() else f"{number:.1f}"

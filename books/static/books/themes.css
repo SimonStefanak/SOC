@@ -110,7 +110,7 @@ html[data-theme] {
 html[data-theme] ::selection { background: rgb(var(--t-accent-rgb) / 0.55); }
 
 /* text sitting straight on the page background uses the "ink" colours */
-html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-hero, .auth, .cal-page, .diary-head, .profile-hero, .settings) {
+html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-hero, .auth, .diary-head, .profile-hero, .settings) {
   --text: var(--t-ink);
   --text-strong: var(--t-ink-strong);
   --text-muted: var(--t-ink-muted);
@@ -125,7 +125,7 @@ html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-
   color: var(--text);   /* text that just inherits must follow the new colour too */
 }
 /* ...but panels inside those areas keep the panel colours */
-html[data-theme] :is(.current, .filters, .tbr-card, .seg, .theme-card) {
+html[data-theme] :is(.current, .filters, .tbr-card, .theme-card) {
   --text: var(--t-text);
   --text-strong: var(--t-text-strong);
   --text-muted: var(--t-text-muted);
@@ -154,13 +154,13 @@ html[data-theme] :is(.nav, .tabbar, .footer) {
 }
 
 /* things that sit on the accent colour */
-html[data-theme] :is(.btn-gold, .cal__today, .messages li:not(.error)) { color: var(--t-on-accent); }
-html[data-theme] .status { color: var(--t-nav-text); }
-html[data-theme] .status[data-status="reading"] { color: var(--t-on-accent); --chevron: var(--t-chevron); }
+html[data-theme] :is(.btn-gold, .messages li:not(.error)) { color: var(--t-on-accent); }
 
 /* homepage book cards have their own card colour in every theme */
 html[data-theme] .home-shelves .book-card { background: var(--t-card); color: var(--t-card-ink); }
 html[data-theme] .home-shelves .book-card .cover--ink { border-color: var(--t-card-ink); color: var(--t-card-ink); }
+/* the catalog rating on those cards follows the card's text colour (white would vanish on light cards) */
+html[data-theme] .home-shelves .book-card__rating { color: inherit; }
 
 /* hover colours that were hard-coded for the default look */
 html[data-theme] .home-shelves .book-card:hover { background: color-mix(in srgb, var(--t-card) 90%, white); }

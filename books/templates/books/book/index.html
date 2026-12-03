@@ -14,12 +14,21 @@
 
       {% if user.is_authenticated %}
       <!-- These controls belong to the review form below (form="book-form") and save on change. -->
-      <select class="status" id="status" name="status" form="book-form" data-status="{{ entry.status }}" aria-label="Shelf">
-        <option value="">Add to shelf</option>
-        {% for value, label in status_choices %}
-        <option value="{{ value }}"{% if entry.status == value %} selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
+      <!-- Shelf: Want / Reading / Finished. At most one is active; clicking the active one
+           takes the book off your shelf. The hidden input carries the value the server reads.
+           All three icons share one rule: the same 24px box and the same thick rounded stroke. -->
+      <div class="shelf__status" role="group" aria-label="Shelf">
+        <button type="button" data-status="to_read" data-label="Want" aria-label="Want" aria-pressed="{% if entry.status == 'to_read' %}true{% else %}false{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" data-status="reading" data-label="Reading" aria-label="Reading" aria-pressed="{% if entry.status == 'reading' %}true{% else %}false{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.4 5.2 8.2 4.5 5.6 4.5H3v13.6h2.6c2.6 0 4.8.7 6.4 2.1 1.6-1.4 3.8-2.1 6.4-2.1H21V4.5h-2.6c-2.6 0-4.8.7-6.4 2.1z"/><path d="M12 6.6v13.4"/></svg>
+        </button>
+        <button type="button" data-status="read" data-label="Finished" aria-label="Finished" aria-pressed="{% if entry.status == 'read' %}true{% else %}false{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-10.5"/></svg>
+        </button>
+      </div>
+      <input type="hidden" name="status" id="status" form="book-form" value="{{ entry.status|default:'' }}">
 
       <!-- One field for both dates: Started -> Finished -> "Started – Finished" (see script.js) -->
       <div class="shelf__field">
@@ -40,9 +49,9 @@
       <div class="shelf__field shelf__field--rating">
         <span class="shelf__label" id="rating-label">Your rating</span>
         <div class="shelf__rate">
-          <div class="rate" role="group" aria-labelledby="rating-label">
-            {% for i, on in entry.rating|star_range %}
-            <button type="button" class="rate__star{% if on %} is-on{% endif %}" data-value="{{ i }}" aria-label="{{ i }} star{{ i|pluralize }}" aria-pressed="{% if i == entry.rating %}true{% else %}false{% endif %}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>
+          <div class="rate" role="group" aria-labelledby="rating-label" title="Click the left half of a star for a half star">
+            {% for i, state in entry.rating|star_states %}
+            <button type="button" class="rate__star{% if state %} is-{{ state }}{% endif %}" data-value="{{ i }}" aria-label="{{ i }} star{{ i|pluralize }}" aria-pressed="{% if i == entry.rating %}true{% else %}false{% endif %}"><svg class="rate__o" aria-hidden="true"><use href="#i-star"/></svg><svg class="rate__f" aria-hidden="true"><use href="#i-star"/></svg></button>
             {% endfor %}
           </div>
           <button type="button" class="like" id="like-btn" aria-label="Like this book" aria-pressed="{% if entry.favorite %}true{% else %}false{% endif %}">
@@ -116,7 +125,7 @@
             </div>
             <h3 class="tbr-card__title" title="{{ other.title }}">{{ other.title|short_title }}</h3>
             <p class="tbr-card__author">{{ other.author }}</p>
-            <p class="tbr-card__added">{% if other.series_position %}Book {{ other.series_position }}{% endif %}{% if other.series_position and other.goodreads_avg_rating %} · {% endif %}{% if other.goodreads_avg_rating %}★ {{ other.goodreads_avg_rating|floatformat:1 }}{% endif %}</p>
+            <p class="tbr-card__added">{% if other.series_position %}Book {{ other.series_position }}{% endif %}{% if other.series_position and other.goodreads_avg_rating %} · {% endif %}{% if other.goodreads_avg_rating %}<span class="tbr-card__public">★ {{ other.goodreads_avg_rating|floatformat:1 }}</span>{% endif %}</p>
           </a>
         </article>
       </li>
@@ -135,7 +144,7 @@
       <form class="review-form" id="book-form" action="{{ request.path }}" method="post">
         {% csrf_token %}
         <!-- Filled in by the stars and heart on the book card (script.js) -->
-        <input type="hidden" name="rating" id="rating-input" value="{{ entry.rating|default_if_none:'' }}">
+        <input type="hidden" name="rating" id="rating-input" value="{{ entry.rating|rating_num }}">
         <input type="hidden" name="favorite" id="favorite-input" value="{% if entry.favorite %}true{% else %}false{% endif %}">
 
         <label for="review">Your review</label>
@@ -158,7 +167,7 @@
             <strong class="review__name">{{ r.user.get_full_name|default:r.user.username }}</strong>
             <time class="review__date" datetime="{{ r.updated_at|date:'Y-m-d' }}">{{ r.updated_at|date:"j M Y" }}</time>
           </div>
-          {% if r.rating %}<span class="stars" style="--rating: {{ r.rating }}" role="img" aria-label="{{ r.rating }} out of 5 stars"></span>{% endif %}
+          {% if r.rating %}<span class="stars" style="--rating: {{ r.rating|rating_num }}" role="img" aria-label="{{ r.rating|rating_num }} out of 5 stars"></span>{% endif %}
           <p>{{ r.review_text|linebreaksbr }}</p>
         </li>
         {% endfor %}

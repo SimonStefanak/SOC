@@ -240,52 +240,31 @@ body { text-rendering: optimizeLegibility; }
 .filters__select:hover { background-color: #e2e8e9; }
 .filters__select:focus-visible { outline: none; box-shadow: var(--ring); }
 
-/* series carousel: arrows behave like the calendar ones (cards use the shelf-card hover) */
+/* series carousel arrows (cards use the shelf-card hover) */
 .carousel__btn { transition: background-color var(--ease), border-color var(--ease), opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring); }
 .carousel__btn:not(:disabled):hover { background: rgb(215 222 223 / 0.08); border-color: var(--text); }
 .carousel__btn:not(:disabled):active { transform: scale(0.92); transition-duration: var(--dur-1); }
 .carousel__btn:focus-visible { outline: none; box-shadow: var(--ring); }
 
-/* calendar list: rows brighten a touch on hover; switch eases between views */
+/* calendar list: rows brighten a touch on hover */
 .diary__row { transition: background-color var(--ease); }
 .diary__row:hover { background: rgb(255 255 255 / 0.025); }
-.seg > * { transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
-.seg > *:focus-visible { outline: none; box-shadow: var(--ring); }
 .diary__review { transition: color var(--ease), transform var(--dur-2) var(--ease-spring); }
 .diary__review:hover { transform: scale(1.15); }
-
-/* calendar: bars draw in from their start day, buttons respond like the rest */
-@keyframes bar-in { from { clip-path: inset(0 100% 0 0 round 4px); } }
-.cal__bar {
-  animation: bar-in 600ms var(--ease-out) both;
-  animation-delay: calc(120ms + min(var(--i, 0) * 50ms, 400ms));
-  transition: filter var(--ease), transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
-}
-.cal__bar:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 4px 10px rgb(0 0 0 / 0.35); z-index: 1; }
-.cal__bar:focus-visible { outline: none; box-shadow: var(--ring); z-index: 1; }
-.cal__arrow,
-.btn-outline { transition: background-color var(--ease), border-color var(--ease), transform var(--dur-2) var(--ease-spring); }
-.cal__arrow:active,
-.btn-outline:active { transform: scale(0.94); transition-duration: var(--dur-1); }
-.btn-outline:hover { border-color: var(--cal-text); }
-.btn-outline:focus-visible,
-.cal__arrow:focus-visible { outline: none; box-shadow: var(--ring); }
-.cal__today { animation: pop 520ms var(--ease-spring) 250ms both; }
-.cal__toolbar,
-.cal { animation: rise var(--dur-4) var(--ease-out) both; }
-.cal { animation-delay: 60ms; }
 
 /* =========================================================
    Book page controls
    ========================================================= */
-.status {
-  transition:
-    background-color var(--dur-3) var(--ease-out),
-    color var(--dur-3) var(--ease-out),
-    filter var(--ease),
-    box-shadow var(--dur-2) var(--ease-out);
-}
-.status:focus-visible { outline: none; box-shadow: var(--ring); }
+/* shelf icons: colour eases, a small lift on hover, a pop when chosen (script.js),
+   and the hover label slides up into place */
+.shelf__status button { transition: color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring); }
+.shelf__status button:hover { transform: translateY(-1px); }
+.shelf__status button:active { transform: scale(0.92); transition-duration: var(--dur-1); }
+.shelf__status button:focus-visible { outline: none; border-radius: 10px; box-shadow: var(--ring); }
+.shelf__status button.is-pop svg { animation: pop 420ms var(--ease-spring); }
+.shelf__status button::after { transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); transform: translateY(3px); }
+.shelf__status button:hover::after,
+.shelf__status button:focus-visible::after { transform: none; }
 
 .dates { transition: box-shadow var(--dur-2) var(--ease-out), border-color var(--ease); }
 .dates:hover { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12); }
@@ -307,6 +286,8 @@ body { text-rendering: optimizeLegibility; }
 .rate__star:hover { transform: scale(1.15); }
 .rate__star:active { transform: scale(0.9); transition-duration: var(--dur-1); }
 .rate__star.is-pop svg { animation: pop 420ms var(--ease-spring); }
+/* the gold layer slides between empty, half and full */
+.rate__star .rate__f { transition: clip-path var(--dur-2) var(--ease-out), filter var(--dur-3) var(--ease-out); }
 
 /* heart: pop + a gold ring bursting out when liked */
 .like { position: relative; transition: color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring); }
@@ -374,14 +355,14 @@ body { text-rendering: optimizeLegibility; }
 .btn-gold:focus-visible { box-shadow: var(--ring), var(--glow-lg); }
 
 /* shelf dropdown while it says "Reading" */
-.status[data-status="reading"] { box-shadow: var(--glow-md); }
-.status[data-status="reading"]:hover { box-shadow: var(--glow-lg); }
-.status[data-status="reading"]:focus-visible { box-shadow: var(--ring), var(--glow-lg); }
+.shelf__status button[aria-pressed="true"] svg { filter: var(--glow-icon); }
+.shelf__status button[aria-pressed="true"]:hover svg { filter: var(--glow-icon-lg); }
 
 /* your rating stars and the heart */
 .rate__star svg,
 .like svg { transition: fill var(--dur-2) var(--ease-out), stroke-opacity var(--dur-2) var(--ease-out), filter var(--dur-3) var(--ease-out); }
-.rate__star.is-on svg { filter: var(--glow-icon); }
+.rate__star.is-on svg,
+.rate__star.is-half .rate__f { filter: var(--glow-icon); }
 .like[aria-pressed="true"] svg { filter: var(--glow-icon); }
 .like[aria-pressed="true"]:hover svg { filter: var(--glow-icon-lg); }
 /* the homepage heart is pale blue, so its glow is too */
@@ -395,14 +376,7 @@ body { text-rendering: optimizeLegibility; }
 
 /* gold text: "Currently reading", card ratings */
 .eyebrow,
-.book-card__rating { text-shadow: var(--glow-text); }
-.book-card__rating svg { filter: var(--glow-icon); }
-
-/* calendar: today's circle and the "Reading" bars */
-.cal__today { box-shadow: var(--glow-md); }
-.cal__bar--reading { box-shadow: var(--glow-sm); }
-.cal__bar--reading:hover { box-shadow: 0 4px 10px rgb(0 0 0 / 0.35), var(--glow-md); }
-.cal__bar--reading:focus-visible { box-shadow: var(--ring), var(--glow-md); }
+/* (catalog ratings on cards are white, so they don't glow) */
 
 /* "Review saved." banner */
 .messages li:not(.error) { box-shadow: 0 4px 24px rgb(var(--glow-rgb) / 0.35); position: relative; z-index: 1; }

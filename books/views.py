@@ -1,5 +1,6 @@
 import re
-from datetime import date, timedelta
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
@@ -69,12 +70,16 @@ def quick_update(request, book_id):
 
     if "rating" in request.POST:
         value = request.POST["rating"].strip()
-        if value == "":
+        try:
+            rating = Decimal(value) if value else None
+        except InvalidOperation:
+            rating = Decimal("-1")
+        if rating is None:
             entry.rating = None
-        elif value.isdigit() and 1 <= int(value) <= 5:
-            entry.rating = int(value)
+        elif Decimal("0.5") <= rating <= 5 and (rating * 2) % 1 == 0:
+            entry.rating = rating
         else:
-            return JsonResponse({"ok": False, "errors": ["The rating must be 1 to 5 stars."]}, status=400)
+            return JsonResponse({"ok": False, "errors": ["The rating must be 0.5 to 5 stars, in half stars."]}, status=400)
         fields.append("rating")
 
     if "favorite" in request.POST:
@@ -319,94 +324,10 @@ def book(request, book_id):
         "entry": entry,
         "dates_step": dates_step,
         "reviews": reviews,
-        "status_choices": UserBook.Status.choices,
     })
 
 
 # ---------- Calendar ----------
-
-CAL_VIEWS = [("month", "Month"), ("week", "Week"), ("day", "Day")]
-CAL_COLOURS = ["blue", "green", "purple", "cyan"]  # one per book (by id); gold = reading
-
-
-def _cal_range(view, anchor):
-    """First and last day shown, the dates the arrows jump to, and the title."""
-    if view == "month":
-        first = anchor.replace(day=1)
-        last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-        start = first - timedelta(days=first.weekday())          # back to Monday
-        end = last + timedelta(days=6 - last.weekday())           # on to Sunday
-        prev, nxt = (first - timedelta(days=1)).replace(day=1), last + timedelta(days=1)
-        title = format_date(first, "F Y")
-    elif view == "week":
-        start = anchor - timedelta(days=anchor.weekday())
-        end = start + timedelta(days=6)
-        prev, nxt = start - timedelta(days=7), start + timedelta(days=7)
-        if start.month == end.month:
-            title = f"{start.day} – {format_date(end, 'j F Y')}"
-        else:
-            title = f"{format_date(start, 'j M')} – {format_date(end, 'j M Y')}"
-    else:
-        start = end = anchor
-        prev, nxt = anchor - timedelta(days=1), anchor + timedelta(days=1)
-        title = format_date(anchor, "l j F Y")
-    return start, end, prev, nxt, title
-
-
-def _reading_spans(user, start, end, today):
-    """Each dated shelf entry as a (first day, last day) span that touches the range.
-    A book you're still reading runs up to today."""
-    spans = []
-    entries = (
-        UserBook.objects.filter(user=user)
-        .filter(Q(date_started__isnull=False) | Q(date_finished__isnull=False))
-        .select_related("book")
-    )
-    for entry in entries:
-        reading = entry.status == UserBook.Status.READING
-        first = entry.date_started or entry.date_finished
-        if entry.date_finished:
-            last = entry.date_finished
-        elif reading:
-            last = max(today, first)
-        else:
-            last = first
-        first, last = min(first, last), max(first, last)
-        if last < start or first > end:
-            continue
-        spans.append({
-            "entry": entry,
-            "first": first,
-            "last": last,
-            "reading": reading,
-            "colour": "reading" if reading else CAL_COLOURS[entry.book_id % len(CAL_COLOURS)],
-        })
-    # earlier first, then longer first, so long bars claim the top rows
-    spans.sort(key=lambda sp: (sp["first"], -(sp["last"] - sp["first"]).days, sp["entry"].pk))
-    return spans
-
-
-def _lay_out_row(days, spans):
-    """Place the bars for one row of days (a week, or a single day).
-    Each bar gets a grid column, span and row; overlapping bars stack."""
-    row_first, row_last = days[0]["date"], days[-1]["date"]
-    lane_ends = []   # last column taken in each stacked row
-    bars = []
-    for sp in spans:
-        if sp["last"] < row_first or sp["first"] > row_last:
-            continue
-        a, b = max(sp["first"], row_first), min(sp["last"], row_last)
-        col = (a - row_first).days + 1
-        span = (b - a).days + 1
-        lane = next((i for i, taken in enumerate(lane_ends) if taken < col), None)
-        if lane is None:
-            lane = len(lane_ends)
-            lane_ends.append(0)
-        lane_ends[lane] = col + span - 1
-        bars.append({**sp, "col": col, "span": span, "row": lane + 2,
-                     "open_start": sp["first"] < row_first, "open_end": sp["last"] > row_last})
-    return bars
-
 
 def _span_text(first, last):
     """'4 – 19 Nov', '28 Oct – 6 Nov', '28 Dec 2025 – 3 Jan 2026'."""
@@ -417,9 +338,11 @@ def _span_text(first, last):
     return f"{first.day} – {format_date(last, 'j M')}"
 
 
-def _calendar_list(request):
-    """The list view of the Calendar page (the "Diary" design): what you're
-    reading now, then finished books grouped by the month you finished them."""
+@login_required
+def calendar(request):
+    """The Calendar page (the "Diary" design): what you're reading now, then
+    finished books grouped by the month you finished them. Old links to the
+    month/week/day grid (?view=..., ?date=...) simply land here too."""
     today = timezone.localdate()
     mine = UserBook.objects.filter(user=request.user).select_related("book")
 
@@ -448,66 +371,11 @@ def _calendar_list(request):
         groups[-1]["rows"].append({"entry": e, "day": e.date_finished, "dates": text})
 
     return render(request, "books/calendar/index.html", {
-        "mode": "list",
         "reading": reading,
         "groups": groups,
         "title": "Your reading",
     })
 
-
-@login_required
-def calendar(request):
-    if request.GET.get("view") == "list":
-        return _calendar_list(request)
-    today = timezone.localdate()
-    view = request.GET.get("view", "")
-    if view not in dict(CAL_VIEWS):
-        view = "month"
-    try:
-        anchor = date.fromisoformat(request.GET.get("date", ""))
-        if not 1900 <= anchor.year <= 2200:
-            raise ValueError
-    except ValueError:
-        anchor = today
-
-    start, end, prev, nxt, title = _cal_range(view, anchor)
-    spans = _reading_spans(request.user, start, end, today)
-
-    days = []
-    d = start
-    while d <= end:
-        days.append({
-            "date": d,
-            "label": format_date(d, "j M") if d.day == 1 else d.day,
-            "out": view == "month" and d.month != anchor.month,
-            "today": d == today,
-        })
-        d += timedelta(days=1)
-
-    per_row = 1 if view == "day" else 7
-    rows = []
-    for i in range(0, len(days), per_row):
-        row_days = days[i:i + per_row]
-        rows.append({"days": row_days, "bars": _lay_out_row(row_days, spans)})
-
-    if view == "day":
-        weekdays = [format_date(start, "D")]
-    else:
-        weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-    return render(request, "books/calendar/index.html", {
-        "mode": "grid",
-        "view": view,
-        "views": CAL_VIEWS,
-        "title": title,
-        "anchor": anchor,
-        "prev": prev,
-        "next": nxt,
-        "today": today,
-        "weekdays": weekdays,
-        "rows": rows,
-        "has_books": bool(spans),
-    })
 
 
 # ---------- Create account ----------

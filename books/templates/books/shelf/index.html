@@ -49,6 +49,7 @@
     </form>
     {% endif %}
 
+
     {% if entries %}
     <ul class="shelf-grid">
       {% for entry in entries %}
@@ -62,10 +63,10 @@
             <p class="tbr-card__author">{{ entry.book.author }}</p>
             {% if shelf_key == "finished" %}
               <p class="tbr-card__added">{{ shelf.card_label }}{% if entry.date_finished %} {{ entry.date_finished|date:"j M Y" }}{% endif %}</p>
-              {% if entry.rating %}<span class="stars tbr-card__stars" style="--rating: {{ entry.rating }}" role="img" aria-label="Your rating: {{ entry.rating }} out of 5"></span>{% endif %}
+              {% if entry.rating %}<span class="stars tbr-card__stars" style="--rating: {{ entry.rating|rating_num }}" role="img" aria-label="Your rating: {{ entry.rating|rating_num }} out of 5"></span>{% endif %}
             {% elif shelf_key == "liked" %}
               <p class="tbr-card__added">{{ entry.get_status_display }}{% if entry.liked_at %} · {{ shelf.card_label }} {{ entry.liked_at|date:"j M Y" }}{% endif %}</p>
-              {% if entry.rating %}<span class="stars tbr-card__stars" style="--rating: {{ entry.rating }}" role="img" aria-label="Your rating: {{ entry.rating }} out of 5"></span>{% endif %}
+              {% if entry.rating %}<span class="stars tbr-card__stars" style="--rating: {{ entry.rating|rating_num }}" role="img" aria-label="Your rating: {{ entry.rating|rating_num }} out of 5"></span>{% endif %}
             {% else %}
               <p class="tbr-card__added">{{ shelf.card_label }} {{ entry.added_at|date:"j M Y" }}</p>
             {% endif %}

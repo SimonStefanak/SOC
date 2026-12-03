@@ -8,7 +8,8 @@
   var form = document.getElementById("book-form");
   if (!form) return; // logged out: nothing to save
 
-  var statusSelect = document.getElementById("status");
+  var statusInput = document.getElementById("status");
+  var statusButtons = Array.prototype.slice.call(document.querySelectorAll(".shelf__status button"));
   var ratingInput = document.getElementById("rating-input");
   var favoriteInput = document.getElementById("favorite-input");
   var likeBtn = document.getElementById("like-btn");
@@ -42,8 +43,10 @@
   }
 
   function setStatus(value) {
-    statusSelect.value = value;
-    statusSelect.dataset.status = value;
+    statusInput.value = value;
+    statusButtons.forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.status === value));
+    });
   }
 
   function save() {
@@ -69,9 +72,14 @@
 
   /* ---------- shelf status ---------- */
 
-  statusSelect.addEventListener("change", function () {
-    statusSelect.dataset.status = statusSelect.value;
-    save();
+  // one of three can be on; clicking the one that's on takes the book off the shelf
+  statusButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var wasOn = btn.getAttribute("aria-pressed") === "true";
+      setStatus(wasOn ? "" : btn.dataset.status);
+      if (!wasOn) pop(btn);
+      save();
+    });
   });
 
   /* ---------- dates: Started -> Finished -> "Started – Finished" ---------- */
@@ -106,26 +114,50 @@
 
   /* ---------- rating stars ---------- */
 
+
+  /* Half stars: the left half of a star means x.5, the right half a whole star.
+     Keyboard: Enter/Space on a star gives the whole star, arrow keys move by half. */
+  function starValue(star, event) {
+    var value = Number(star.dataset.value);
+    // a keyboard "click" (Enter/Space) has no pointer position: whole star
+    var fromKeyboard = event && event.type === "click" && event.detail === 0;
+    if (event && !fromKeyboard && typeof event.clientX === "number") {
+      var box = star.getBoundingClientRect();
+      if (event.clientX - box.left < box.width / 2) value -= 0.5;
+    }
+    return value;
+  }
   function paintStars(upTo) {
-    stars.forEach(function (star) {
-      star.classList.toggle("is-on", Number(star.dataset.value) <= upTo);
+    stars.forEach(function (s) {
+      var v = Number(s.dataset.value);
+      s.classList.toggle("is-on", v <= upTo);
+      s.classList.toggle("is-half", v - 0.5 === upTo);
     });
   }
 
   function currentRating() { return Number(ratingInput.value) || 0; }
 
+  function setRating(next) {
+    ratingInput.value = next || "";
+    stars.forEach(function (s) { s.setAttribute("aria-pressed", String(Number(s.dataset.value) === next)); });
+    paintStars(next);
+    // a little wave across the stars you just lit
+    stars.forEach(function (s, i) { if (i < Math.ceil(next)) pop(s, i * 45); });
+    save();
+  }
+
   stars.forEach(function (star) {
-    var value = Number(star.dataset.value);
-    star.addEventListener("mouseenter", function () { paintStars(value); });
+    star.addEventListener("mousemove", function (e) { paintStars(starValue(star, e)); });
     star.addEventListener("mouseleave", function () { paintStars(currentRating()); });
-    star.addEventListener("click", function () {
-      var next = currentRating() === value ? 0 : value;  // click the same star again to clear
-      ratingInput.value = next || "";
-      stars.forEach(function (s) { s.setAttribute("aria-pressed", String(Number(s.dataset.value) === next)); });
-      paintStars(next);
-      // a little wave across the stars you just lit
-      stars.forEach(function (s, i) { if (i < next) pop(s, i * 45); });
-      save();
+    star.addEventListener("click", function (e) {
+      var value = starValue(star, e);
+      setRating(currentRating() === value ? 0 : value);   // the same value again clears it
+    });
+    star.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      var step = e.key === "ArrowRight" ? 0.5 : -0.5;
+      setRating(Math.min(5, Math.max(0, currentRating() + step)));
     });
   });
 

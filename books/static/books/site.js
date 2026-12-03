@@ -27,7 +27,7 @@
     });
 
   /* Shelf filters apply as soon as you pick an option. */
-  document.querySelectorAll(".filters .filters__select, .cal__view").forEach(function (select) {
+  document.querySelectorAll(".filters .filters__select").forEach(function (select) {
     select.addEventListener("change", function () { select.form.submit(); });
   });
 

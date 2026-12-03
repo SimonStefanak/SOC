@@ -109,3 +109,59 @@
 - All theme colours live in the new `static/books/themes.css`: each theme is one block of `--t-*` colours, mapped onto the site's existing colour tokens. Text sitting straight on the light page backgrounds automatically switches to a dark "ink" colour. Adding light mode = one more block there plus one line in `Profile.Theme`.
 - Fixed during testing: inherited text on the book page stayed light on the light backgrounds; themed sections now set their own text colour.
 - Checked with screenshots of the homepage and book page in every theme, and the settings page.
+
+## 3 Dec 2026 · Half-star ratings
+*Prompt:* Let users rate in half stars.
+- Your rating can now be 0.5 to 5 in half steps. Click the **left half** of a star for a half star, the right half for a whole one; hovering previews it. Clicking the same value again clears it. Keyboard: Enter on a star gives the whole star, the left/right arrow keys move by half a star.
+- Works on the book page and on the homepage "Currently reading" card; both save in the background as before.
+- Database: `UserBook.rating` is now a decimal (migration 0008); existing whole-star ratings were kept. The server only accepts half steps (3.3 or 5.5 are rejected with a clear message).
+- Half stars also show on reviews, Finished/Liked cards and the Calendar list (those star displays already supported fractions). Ratings print as "4" or "3.5", never "4.0".
+- The interactive star now has a gold layer on top of the outline that can show none, half or all of it, with the same glow and pop.
+- Checked: saving and rejecting values, rendering, the project's 7 tests, and a zoomed screenshot of a 3.5 rating.
+
+## 3 Dec 2026 · Half stars now show while hovering
+*Prompt:* When hovering over the stars on the book page, only the half of the star under the mouse should fill.
+- Bug fix: the hover preview always showed whole stars because the keyboard check also caught mouse movement (it looked at a click counter that is 0 for movement). Now only a keyboard "click" counts as keyboard, so hovering the left half of a star fills just that half, the right half fills the whole star.
+- Fixed in both places with rating stars: the book page (`script.js`) and the homepage card (`home.js`).
+- Checked in Chrome by simulating the mouse on the left half of the 2nd star: star 1 full, star 2 half, the rest empty.
+
+## 3 Dec 2026 · Calendar is now the list only
+*Prompt:* Remove the original (grid) calendar and keep only the list.
+- The Calendar page now shows just the list (Reading now, then finished books by month). The month/week/day grid and the List | Calendar switch are gone.
+- Old links such as `/calendar/?view=month` or `?view=list` still work and show the list.
+- Removed the grid's code from `views.py`, its template part, its styles in `style.css` (including the phone rules and the per-book bar colours), its animations and glow in `motion.css`, its theme rules in `themes.css` and its auto-submit in `site.js`.
+- Checked: every old calendar address returns the list, logged-out visitors are sent to log in, the 7 tests pass.
+
+## 3 Dec 2026 · Rating colours: catalog white, personal orange
+*Prompt:* Make all collective ratings on cards white and all personal ratings orange.
+- **Collective (catalog) ratings are now white:** the "★ 4.3" on homepage and search cards and the "★ 4.4" on the series carousel cards. They no longer glow.
+- **Personal ratings stay orange:** your stars on Finished/Liked cards, the profile's recent books and the Calendar list, plus other readers' stars on their reviews (these were already orange).
+- Exception so nothing disappears: on light cards (search results, and the light homepage cards in some colour themes) the catalog rating uses the card's own text colour instead of white.
+- Checked with screenshots of the homepage, search, the series carousel, the Finished page and the Lavender theme.
+
+## 3 Dec 2026 · Shelf icons again (from the new mockup)
+*Prompt:* Put the shelf icons from the new mockup on the book page.
+- The shelf dropdown is replaced by three chunky rounded icons under the cover: **plus** = Want (left), **open book** = Reading (centre), **tick** = Finished (right). Light grey normally, gold with the glow when active; the name appears above an icon on hover.
+- All three share one drawing rule: the same box and the same thick rounded line (3.8), so they carry the same weight; the book is drawn as an outline like in the close-up.
+- Behaviour as before: clicking an icon saves that shelf straight away, clicking the active one takes the book off the shelf (kept on a shelf if it still has a rating, review, dates or heart).
+- Removed the dropdown's styles, theme rules and script; on phones the icon row spans the width under the cover.
+- Checked: saving each shelf, the 7 tests, and zoomed desktop + phone screenshots.
+
+## 3 Dec 2026 · Bigger shelf icons
+*Prompt:* Make the shelf icons bigger.
+- The plus / open book / tick icons on the book page went from 32px to 44px (click area 44px to 56px), same thick rounded line. Checked on desktop and phone.
+
+## 3 Dec 2026 · Bulkier plus and tick
+*Prompt:* Make the plus and checkmark icons thicker/bulkier.
+- The plus (Want) and tick (Finished) on the book page now use a heavier line (5 instead of 3.8); the open book keeps its outline weight. Checked with a zoomed screenshot.
+
+## 3 Dec 2026 · Filters in the header row on list pages
+*Prompt:* Edit all list pages so the sort/filters sit like in the new To-read mockup.
+- On Want, Finished and Liked (one shared template) the filters panel now sits in the page header: title on the left, filters in the middle, book count on the right, all vertically centred.
+- Below about 1100px wide the filters move to their own row under the title and count; on phones they stay full width, as before.
+- Only the filter layout changed (the mockup's "Start reading" buttons and no-cover card were not part of this request).
+- Checked with screenshots at 1440px, 1000px and phone width.
+
+## 3 Dec 2026 · Undo: filters back below the header
+*Prompt:* Undo the previous change.
+- The list pages (Want, Finished, Liked) are back to the earlier layout: title and book count on one line, the filters panel underneath. Template and styles restored exactly as before.

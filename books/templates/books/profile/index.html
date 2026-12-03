@@ -36,7 +36,7 @@
             <h3 class="tbr-card__title" title="{{ entry.book.title }}">{{ entry.book.title|short_title }}</h3>
             <p class="tbr-card__author">{{ entry.book.author }}</p>
             {% if entry.rating %}
-            <p class="tbr-card__rating"><svg aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Your rating: </span>{{ entry.rating }}</p>
+            <p class="tbr-card__rating"><svg aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Your rating: </span>{{ entry.rating|rating_num }}</p>
             {% endif %}
           </a>
         </article>
