@@ -63,6 +63,30 @@
       <button type="submit" class="btn-gold settings__save">Update password</button>
     </form>
 
+    <!-- Colours: picking a card previews it at once and saves it (site.js submits on change). -->
+    <form class="settings__form settings__form--theme" action="{% url 'edit_profile' %}" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="form" value="theme">
+      <h2 class="settings__legend" id="theme-legend">Colours</h2>
+      <div class="theme-grid" role="radiogroup" aria-labelledby="theme-legend">
+        {% for t in themes %}
+        <label class="theme-card">
+          <input type="radio" name="theme" value="{{ t.value }}"{% if t.value == current_theme %} checked{% endif %}>
+          <span class="theme-card__preview" aria-hidden="true"
+                style="--p-nav: {{ t.nav }}; --p-hero: {{ t.hero }}; --p-panel: {{ t.panel }}; --p-card: {{ t.card }}; --p-accent: {{ t.accent }}">
+            <span class="tp-nav"></span>
+            <span class="tp-body">
+              <span class="tp-panel"><span class="tp-btn"></span></span>
+              <span class="tp-cards"><i></i><i></i><i></i></span>
+            </span>
+          </span>
+          <span class="theme-card__name">{{ t.label }}{% if t.value == "default" %} <small>(dark)</small>{% endif %}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn-gold settings__save theme-save">Save colours</button>
+    </form>
+
     <form class="settings__logout" action="{% url 'logout' %}" method="post">
       {% csrf_token %}
       <button type="submit" class="btn-pill">Log out</button>

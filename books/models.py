@@ -111,3 +111,19 @@ class UserBook(models.Model):
         elif not self.favorite:
             self.liked_at = None
         super().save(*args, **kwargs)
+
+
+class Profile(models.Model):
+    """Per-reader settings. For now: the colour theme chosen on Edit profile."""
+
+    class Theme(models.TextChoices):
+        DEFAULT = "default", "Default"
+        LAVENDER = "lavender", "Lavender"
+        STEEL = "steel", "Steel"
+        GRAPHITE = "graphite", "Graphite"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    theme = models.CharField(max_length=20, choices=Theme.choices, default=Theme.DEFAULT)
+
+    def __str__(self):
+        return f"{self.user} ({self.get_theme_display()})"

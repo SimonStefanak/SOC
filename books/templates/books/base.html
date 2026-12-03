@@ -1,5 +1,5 @@
 {% load static book_extras %}<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if site_theme %} data-theme="{{ site_theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'books/favicon.svg' %}">
   <link rel="stylesheet" href="{% static_v 'books/style.css' %}">
   <link rel="stylesheet" href="{% static_v 'books/motion.css' %}">
+  <link rel="stylesheet" href="{% static_v 'books/themes.css' %}">
   <script>document.documentElement.classList.add("js");</script>
   <script src="{% static_v 'books/site.js' %}" defer></script>
 </head>

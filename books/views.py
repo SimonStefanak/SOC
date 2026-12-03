@@ -16,7 +16,7 @@ from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
 from .forms import AccountForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm
-from .models import Book, Genre, UserBook
+from .models import Book, Genre, Profile, UserBook
 
 
 def home(request):
@@ -550,6 +550,15 @@ def profile(request):
     })
 
 
+# Colours for the little preview on each theme card (nav, page, panel, cards, accent).
+THEME_PREVIEWS = {
+    "default":  {"nav": "#171717", "hero": "#202628", "panel": "#171717", "card": "#202628", "accent": "#b78600"},
+    "lavender": {"nav": "#7b7cff", "hero": "#72c4c4", "panel": "#7b7cff", "card": "#a9e0fb", "accent": "#4b4f6e"},
+    "steel":    {"nav": "#8ea1ae", "hero": "#c9cdd1", "panel": "#8ea1ae", "card": "#808d95", "accent": "#f5e53f"},
+    "graphite": {"nav": "#727272", "hero": "#bfbfba", "panel": "#727272", "card": "#e6e5e3", "accent": "#3fbfc4"},
+}
+
+
 @login_required
 def edit_profile(request):
     """Edit profile. Each block on the page is its own form; the hidden "form"
@@ -574,6 +583,12 @@ def edit_profile(request):
                 update_session_auth_hash(request, password_form.user)  # stay logged in
                 messages.success(request, "Password updated.")
                 return redirect("edit_profile")
+        elif which == "theme":
+            theme = request.POST.get("theme", "")
+            if theme in Profile.Theme.values:
+                Profile.objects.update_or_create(user=user, defaults={"theme": theme})
+                messages.success(request, "Colours saved.")
+            return redirect("edit_profile")
         elif which == "delete":
             delete_form = DeleteAccountForm(user, request.POST)
             if delete_form.is_valid():
@@ -586,7 +601,10 @@ def edit_profile(request):
             # a failed save must not leave the new username in the nav and heading
             user.refresh_from_db()
 
+    current_theme = Profile.objects.filter(user=user).values_list("theme", flat=True).first() or Profile.Theme.DEFAULT
     return render(request, "books/profile/edit.html", {
+        "themes": [dict(THEME_PREVIEWS[value], value=value, label=label) for value, label in Profile.Theme.choices],
+        "current_theme": current_theme,
         "account_form": account_form,
         "password_form": password_form,
         "delete_form": delete_form,

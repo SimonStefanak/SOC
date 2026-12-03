@@ -101,3 +101,11 @@
 ## 26 Nov 2026 · Wordmark with a full stop
 *Prompt:* Add "." to the end of the BookLog wordmark.
 - The navbar wordmark now reads **BookLog.** The footer's "BookLog" and the copyright line were left as they are.
+
+## 3 Dec 2026 · Colour themes in profile settings
+*Prompt:* Add an option in profile settings to change the site's colours, with three new variants; the current look stays the default. Light mode will follow later.
+- **Edit profile** has a new **Colours** block with four picture cards: **Default** (the current dark look), **Lavender** (periwinkle on teal, navy buttons), **Steel** (blue-grey on pale grey, yellow buttons) and **Graphite** (grey on stone, teal buttons). Picking one recolours the page at once and saves it.
+- The choice is stored per account (new `Profile` model, migration 0007, visible in admin) and applied on every page through `<html data-theme="...">` (context processor `books.context_processors.site_theme`). Logged-out visitors see the default.
+- All theme colours live in the new `static/books/themes.css`: each theme is one block of `--t-*` colours, mapped onto the site's existing colour tokens. Text sitting straight on the light page backgrounds automatically switches to a dark "ink" colour. Adding light mode = one more block there plus one line in `Profile.Theme`.
+- Fixed during testing: inherited text on the book page stayed light on the light backgrounds; themed sections now set their own text colour.
+- Checked with screenshots of the homepage and book page in every theme, and the settings page.

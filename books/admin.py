@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Book, BookGenre, Genre, Series, UserBook
+from .models import Book, BookGenre, Genre, Profile, Series, UserBook
 
 
 class BookGenreInline(admin.TabularInline):
@@ -32,3 +32,9 @@ class UserBookAdmin(admin.ModelAdmin):
     list_filter = ("status", "favorite")
     search_fields = ("book__title", "user__username")
     autocomplete_fields = ("book",)
+
+
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "theme")
+    list_filter = ("theme",)

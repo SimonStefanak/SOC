@@ -1,0 +1,168 @@
+/* =========================================================
+   Colour themes (Edit profile -> Colours)
+   The default look needs nothing here: it is style.css as it is.
+   Every other theme only fills in the --t-* colours below; the shared
+   block at the bottom maps them onto the site's own colour tokens.
+   To add a theme (e.g. light mode): copy one block, rename it, change the
+   colours, and add the name to Profile.Theme in books/models.py.
+   ========================================================= */
+
+/* ---- Lavender: periwinkle panels on teal, navy buttons ---- */
+html[data-theme="lavender"] {
+  --t-panel: #7b7cff;        /* nav, cards, reviews band */
+  --t-hero: #72c4c4;         /* page background */
+  --t-footer: #4b4f6e;
+  --t-surface: #c3ebff;      /* inputs, review cards, date field */
+  --t-text: #b8e6ff;         /* text on panels */
+  --t-text-strong: #dcf3ff;
+  --t-text-muted: #a3d4f0;
+  --t-ink: #2f3260;          /* text straight on the page background */
+  --t-ink-strong: #23264d;
+  --t-ink-muted: #3e4478;
+  --t-nav-text: #c3ebff;     /* nav, tab bar, footer */
+  --t-nav-muted: #a3d4f0;
+  --t-accent: #4b4f6e;       /* buttons, stars, "Reading" */
+  --t-on-accent: #c3ebff;
+  --t-accent-rgb: 75 79 110;
+  --t-outline: #b8e6ff;      /* chip and ghost-button outlines */
+  --t-outline-text: #dcf3ff;
+  --t-card: #a9e0fb;         /* homepage book cards */
+  --t-card-ink: #5a5bd6;
+  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23c3ebff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---- Steel: blue-grey panels on pale grey, yellow buttons ---- */
+html[data-theme="steel"] {
+  --t-panel: #8ea1ae;
+  --t-hero: #c9cdd1;
+  --t-footer: #5e7480;
+  --t-surface: #e8ebee;
+  --t-text: #34464f;
+  --t-text-strong: #26353d;
+  --t-text-muted: #455a66;
+  --t-ink: #34464f;
+  --t-ink-strong: #26353d;
+  --t-ink-muted: #52666f;
+  --t-nav-text: #eef1f3;
+  --t-nav-muted: #dfe5e9;
+  --t-accent: #f5e53f;
+  --t-on-accent: #26353d;
+  --t-accent-rgb: 245 229 63;
+  --t-outline: #455a66;
+  --t-outline-text: #34464f;
+  --t-card: #808d95;
+  --t-card-ink: #eef1f3;
+  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%2326353d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---- Graphite: grey panels on warm stone, teal buttons ---- */
+html[data-theme="graphite"] {
+  --t-panel: #727272;
+  --t-hero: #bfbfba;
+  --t-footer: #3c3c3c;
+  --t-surface: #e6e5e3;
+  --t-text: #f4f4f2;
+  --t-text-strong: #ffffff;
+  --t-text-muted: #e2e2de;
+  --t-ink: #2f2f2f;
+  --t-ink-strong: #1f1f1f;
+  --t-ink-muted: #4a4a48;
+  --t-nav-text: #f4f4f2;
+  --t-nav-muted: #dededa;
+  --t-accent: #3fbfc4;
+  --t-on-accent: #ffffff;
+  --t-accent-rgb: 63 191 196;
+  --t-outline: #f4f4f2;
+  --t-outline-text: #ffffff;
+  --t-card: #e6e5e3;
+  --t-card-ink: #3b3b3b;
+  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* =========================================================
+   Shared mapping for every non-default theme
+   ========================================================= */
+html[data-theme] {
+  --coal: var(--t-panel);
+  --slate: var(--t-hero);
+  --bg-footer: var(--t-footer);
+  --mist: var(--t-surface);
+  --text: var(--t-text);
+  --text-strong: var(--t-text-strong);
+  --text-muted: var(--t-text-muted);
+  --fog: var(--t-text-muted);
+  --haze: var(--t-text);
+  --gold: var(--t-accent);
+  --glow-rgb: var(--t-accent-rgb);
+  --ring: 0 0 0 3px rgb(var(--t-accent-rgb) / 0.55);
+  --steel: var(--t-outline);
+  --ice: var(--t-outline-text);
+  --heart: var(--t-outline-text);
+  --neutral: color-mix(in srgb, var(--t-panel) 72%, black);
+  --avatar-bg: color-mix(in srgb, var(--t-panel) 70%, black);
+  --rule: color-mix(in srgb, var(--t-nav-text) 25%, transparent);
+  --cal-text: var(--t-text);
+  --cal-dim: var(--t-text-muted);
+  --cal-faint: color-mix(in srgb, var(--t-text) 50%, transparent);
+  --cal-line: color-mix(in srgb, var(--t-text) 25%, transparent);
+  --hint: #4a5568;
+}
+html[data-theme] ::selection { background: rgb(var(--t-accent-rgb) / 0.55); }
+
+/* text sitting straight on the page background uses the "ink" colours */
+html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-hero, .auth, .cal-page, .diary-head, .profile-hero, .settings) {
+  --text: var(--t-ink);
+  --text-strong: var(--t-ink-strong);
+  --text-muted: var(--t-ink-muted);
+  --fog: var(--t-ink-muted);
+  --steel: var(--t-ink-muted);
+  --ice: var(--t-ink);
+  --heart: var(--t-ink);
+  --cal-text: var(--t-ink);
+  --cal-dim: var(--t-ink-muted);
+  --cal-faint: color-mix(in srgb, var(--t-ink) 45%, transparent);
+  --cal-line: color-mix(in srgb, var(--t-ink) 25%, transparent);
+  color: var(--text);   /* text that just inherits must follow the new colour too */
+}
+/* ...but panels inside those areas keep the panel colours */
+html[data-theme] :is(.current, .filters, .tbr-card, .seg, .theme-card) {
+  --text: var(--t-text);
+  --text-strong: var(--t-text-strong);
+  --text-muted: var(--t-text-muted);
+  --fog: var(--t-text-muted);
+  --steel: var(--t-outline);
+  --ice: var(--t-outline-text);
+  --heart: var(--t-outline-text);
+  color: var(--text);
+}
+/* profile "Recently read" cards sit on the page colour again */
+html[data-theme] .profile-grid .tbr-card {
+  --text: var(--t-ink);
+  --text-strong: var(--t-ink-strong);
+  --text-muted: var(--t-ink-muted);
+  color: var(--text);
+}
+/* nav, phone tab bar and footer */
+html[data-theme] :is(.nav, .tabbar, .footer) {
+  --text: var(--t-nav-text);
+  --text-strong: var(--t-nav-text);
+  --text-muted: var(--t-nav-muted);
+  --fog: var(--t-nav-muted);
+  --cal-dim: var(--t-nav-muted);
+  --mist: var(--t-nav-text);
+  color: var(--text);
+}
+
+/* things that sit on the accent colour */
+html[data-theme] :is(.btn-gold, .cal__today, .messages li:not(.error)) { color: var(--t-on-accent); }
+html[data-theme] .status { color: var(--t-nav-text); }
+html[data-theme] .status[data-status="reading"] { color: var(--t-on-accent); --chevron: var(--t-chevron); }
+
+/* homepage book cards have their own card colour in every theme */
+html[data-theme] .home-shelves .book-card { background: var(--t-card); color: var(--t-card-ink); }
+html[data-theme] .home-shelves .book-card .cover--ink { border-color: var(--t-card-ink); color: var(--t-card-ink); }
+
+/* hover colours that were hard-coded for the default look */
+html[data-theme] .home-shelves .book-card:hover { background: color-mix(in srgb, var(--t-card) 90%, white); }
+html[data-theme] .tbr-card:hover { background: color-mix(in srgb, var(--t-panel) 90%, white); }
+html[data-theme] .cover:has(img) { background: color-mix(in srgb, var(--t-panel) 80%, black); }

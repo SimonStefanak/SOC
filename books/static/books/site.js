@@ -68,6 +68,15 @@
     });
   }
 
+  /* Edit profile -> Colours: show the theme straight away, then save it. */
+  document.querySelectorAll(".theme-card input").forEach(function (input) {
+    input.addEventListener("change", function () {
+      if (input.value === "default") delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = input.value;
+      input.form.submit();
+    });
+  });
+
   /* Nav gets a shadow once the page scrolls under it. */
   var nav = document.querySelector(".nav");
   if (nav) {
