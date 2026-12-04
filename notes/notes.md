@@ -205,3 +205,9 @@
 *Prompt:* Remove the "BookLog" text from the navbar, keep it in the footer.
 - The navbar now shows just the book-eye logo (it still links home and is labelled "BookLog home" for screen readers). The footer keeps logo + "BookLog".
 - Removed the now-unused navbar wordmark styles.
+
+## 4 Dec 2026 · No fade on descriptions that fit
+*Prompt:* Books whose description doesn't overflow shouldn't have the fade.
+- When the whole description fits above the rating, site.js marks it as fitting: no fade and no "More" link. If the window is resized so it no longer fits, the fade and link come back.
+- The fade only starts animating after the page has measured the text, so short descriptions don't briefly fade out on load.
+- Checked in headless Chrome: 'Salem's Lot (short) has no fade or link; A Man Named Dave (long) keeps both.

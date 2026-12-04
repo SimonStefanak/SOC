@@ -68,7 +68,7 @@
     var phone = window.matchMedia("(max-width: 760px)");
 
     var fitDesc = function () {
-      if (phone.matches || !shelf) { desc.style.removeProperty("--desc-lines"); return; }
+      if (phone.matches || !shelf) { desc.style.removeProperty("--desc-lines"); desc.classList.remove("is-fit"); return; }
       var lineH = parseFloat(getComputedStyle(desc).lineHeight) || 28;
       var below = rating ? rating.offsetHeight + 25 : 0;   // rating block incl. its padding and bottom margin
       var room = shelf.getBoundingClientRect().bottom - desc.getBoundingClientRect().top - below;
@@ -79,8 +79,10 @@
       if (full <= room) {                                   // everything fits: no button needed
         moreBtn.classList.remove("is-needed");
         desc.style.setProperty("--desc-lines", "999");
+        desc.classList.add("is-fit");                       // nothing hidden, so no fade either
         return;
       }
+      desc.classList.remove("is-fit");
       moreBtn.classList.add("is-needed");
       var moreH = moreBtn.offsetHeight + 6;
       desc.style.setProperty("--desc-lines", String(Math.max(3, Math.floor((room - moreH) / lineH))));
@@ -125,6 +127,7 @@
       running.onfinish = done;
     });
     fitDesc();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { desc.classList.add("is-ready"); }); });
     window.addEventListener("resize", fitDesc);
     window.addEventListener("load", fitDesc);
     if (document.fonts) document.fonts.ready.then(fitDesc);

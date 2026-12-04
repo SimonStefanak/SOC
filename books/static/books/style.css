@@ -469,9 +469,10 @@ main { flex: 1; display: flex; flex-direction: column; }
   .book__desc {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--desc-fade)), transparent calc(100% - var(--desc-fade) + 56px));
             mask-image: linear-gradient(to bottom, #000 calc(100% - var(--desc-fade)), transparent calc(100% - var(--desc-fade) + 56px));
-    transition: --desc-fade 450ms var(--ease-out, ease);
   }
-  .book__desc.is-clamped,
+  /* only once site.js has measured it, so a short description doesn't fade out on load */
+  .book__desc.is-ready { transition: --desc-fade 450ms var(--ease-out, ease); }
+  .book__desc.is-clamped:not(.is-fit),
   .book__desc.is-closing { --desc-fade: 56px; }
   .book__more.is-needed {
     display: inline-flex;
