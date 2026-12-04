@@ -84,7 +84,7 @@
         {% if book.description %}{{ book.description|linebreaksbr }}{% else %}<em>No description yet.</em>{% endif %}
       </p>
       {% if book.description %}
-      <!-- Phone only: the description is clamped to one line until this is tapped (site.js). -->
+      <!-- Unrolls the clamped description (site.js): one line on phones, whatever fits above the rating on desktop. -->
       <button type="button" class="book__more" aria-expanded="false" aria-controls="book-desc">More</button>
       {% endif %}
 

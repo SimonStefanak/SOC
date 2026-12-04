@@ -7,76 +7,77 @@
    colours, and add the name to Profile.Theme in books/models.py.
    ========================================================= */
 
-/* ---- Lavender: periwinkle panels on teal, navy buttons ---- */
+/* ---- Lavender: palette 8FD9FC 464BCB 171947 5259FF 4AB5B5 ---- */
 html[data-theme="lavender"] {
-  --t-panel: #7b7cff;        /* nav, cards, reviews band */
-  --t-hero: #72c4c4;         /* page background */
-  --t-footer: #4b4f6e;
-  --t-surface: #c3ebff;      /* inputs, review cards, date field */
-  --t-text: #b8e6ff;         /* text on panels */
-  --t-text-strong: #dcf3ff;
-  --t-text-muted: #a3d4f0;
-  --t-ink: #2f3260;          /* text straight on the page background */
-  --t-ink-strong: #23264d;
-  --t-ink-muted: #3e4478;
-  --t-nav-text: #c3ebff;     /* nav, tab bar, footer */
-  --t-nav-muted: #a3d4f0;
-  --t-accent: #4b4f6e;       /* buttons, stars, "Reading" */
-  --t-on-accent: #c3ebff;
-  --t-accent-rgb: 75 79 110;
-  --t-outline: #b8e6ff;      /* chip and ghost-button outlines */
-  --t-outline-text: #dcf3ff;
-  --t-card: #a9e0fb;         /* homepage book cards */
-  --t-card-ink: #5a5bd6;
-  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23c3ebff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --t-panel: #5259FF;        /* nav, cards, reviews band */
+  --t-hero: #4AB5B5;         /* page background */
+  --t-footer: #171947;
+  --t-surface: #8FD9FC;      /* inputs, review cards, date field */
+  --t-text: #8FD9FC;         /* text on panels */
+  --t-text-strong: #8FD9FC;
+  --t-text-muted: #8FD9FC;
+  --t-ink: #171947;          /* text straight on the page background */
+  --t-ink-strong: #171947;
+  --t-ink-muted: #171947;
+  --t-nav-text: #8FD9FC;     /* nav and phone tab bar */
+  --t-nav-muted: #8FD9FC;
+  --t-footer-text: #8FD9FC;
+  --t-accent: #171947;       /* buttons, stars, active shelf icon */
+  --t-on-accent: #8FD9FC;
+  --t-accent-rgb: 23 25 71;
+  --t-outline: #8FD9FC;      /* chip and ghost-button outlines */
+  --t-outline-text: #8FD9FC;
+  --t-card: #8FD9FC;         /* homepage book cards */
+  --t-card-ink: #464BCB;
 }
 
-/* ---- Steel: blue-grey panels on pale grey, yellow buttons ---- */
+/* ---- Steel: palette B9BFC2 2A414E F2E408 5A6C7A 6C8495 273943 2D4C5D ---- */
 html[data-theme="steel"] {
-  --t-panel: #8ea1ae;
-  --t-hero: #c9cdd1;
-  --t-footer: #5e7480;
-  --t-surface: #e8ebee;
-  --t-text: #34464f;
-  --t-text-strong: #26353d;
-  --t-text-muted: #455a66;
-  --t-ink: #34464f;
-  --t-ink-strong: #26353d;
-  --t-ink-muted: #52666f;
-  --t-nav-text: #eef1f3;
-  --t-nav-muted: #dfe5e9;
-  --t-accent: #f5e53f;
-  --t-on-accent: #26353d;
-  --t-accent-rgb: 245 229 63;
-  --t-outline: #455a66;
-  --t-outline-text: #34464f;
-  --t-card: #808d95;
-  --t-card-ink: #eef1f3;
-  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%2326353d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --t-panel: #6C8495;
+  --t-hero: #B9BFC2;
+  --t-footer: #2D4C5D;
+  /* the palette's lightest colour is also the page background, so fields use a lighter tint of it to stay visible */
+  --t-surface: color-mix(in srgb, #B9BFC2 55%, white);
+  --t-text: #273943;
+  --t-text-strong: #273943;
+  --t-text-muted: #2A414E;
+  --t-ink: #2A414E;
+  --t-ink-strong: #273943;
+  --t-ink-muted: #5A6C7A;
+  --t-nav-text: #273943;
+  --t-nav-muted: #2A414E;
+  --t-footer-text: #B9BFC2;
+  --t-accent: #F2E408;
+  --t-on-accent: #273943;
+  --t-accent-rgb: 242 228 8;
+  --t-outline: #2A414E;
+  --t-outline-text: #273943;
+  --t-card: #5A6C7A;
+  --t-card-ink: #B9BFC2;
 }
 
-/* ---- Graphite: grey panels on warm stone, teal buttons ---- */
+/* ---- Graphite: palette E0DEDC 070707 00ADAE 464646 ADACA8 ---- */
 html[data-theme="graphite"] {
-  --t-panel: #727272;
-  --t-hero: #bfbfba;
-  --t-footer: #3c3c3c;
-  --t-surface: #e6e5e3;
-  --t-text: #f4f4f2;
-  --t-text-strong: #ffffff;
-  --t-text-muted: #e2e2de;
-  --t-ink: #2f2f2f;
-  --t-ink-strong: #1f1f1f;
-  --t-ink-muted: #4a4a48;
-  --t-nav-text: #f4f4f2;
-  --t-nav-muted: #dededa;
-  --t-accent: #3fbfc4;
-  --t-on-accent: #ffffff;
-  --t-accent-rgb: 63 191 196;
-  --t-outline: #f4f4f2;
-  --t-outline-text: #ffffff;
-  --t-card: #e6e5e3;
-  --t-card-ink: #3b3b3b;
-  --t-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --t-panel: #464646;
+  --t-hero: #ADACA8;
+  --t-footer: #070707;
+  --t-surface: #E0DEDC;
+  --t-text: #E0DEDC;
+  --t-text-strong: #E0DEDC;
+  --t-text-muted: #ADACA8;
+  --t-ink: #070707;
+  --t-ink-strong: #070707;
+  --t-ink-muted: #464646;
+  --t-nav-text: #E0DEDC;
+  --t-nav-muted: #ADACA8;
+  --t-footer-text: #E0DEDC;
+  --t-accent: #00ADAE;
+  --t-on-accent: #070707;
+  --t-accent-rgb: 0 173 174;
+  --t-outline: #E0DEDC;
+  --t-outline-text: #E0DEDC;
+  --t-card: #E0DEDC;
+  --t-card-ink: #070707;
 }
 
 /* =========================================================
@@ -143,13 +144,24 @@ html[data-theme] .profile-grid .tbr-card {
   color: var(--text);
 }
 /* nav, phone tab bar and footer */
-html[data-theme] :is(.nav, .tabbar, .footer) {
+html[data-theme] :is(.nav, .tabbar) {
   --text: var(--t-nav-text);
   --text-strong: var(--t-nav-text);
   --text-muted: var(--t-nav-muted);
   --fog: var(--t-nav-muted);
   --cal-dim: var(--t-nav-muted);
   --mist: var(--t-nav-text);
+  color: var(--text);
+}
+
+html[data-theme] .footer {
+  --text: var(--t-footer-text);
+  --text-strong: var(--t-footer-text);
+  --text-muted: var(--t-footer-text);
+  --fog: var(--t-footer-text);
+  --cal-dim: var(--t-footer-text);
+  --mist: var(--t-footer-text);
+  --rule: color-mix(in srgb, var(--t-footer-text) 25%, transparent);
   color: var(--text);
 }
 

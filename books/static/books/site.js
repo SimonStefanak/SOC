@@ -57,15 +57,77 @@
     update();
   });
 
-  /* Phone: the book description is clamped to one line until "More" is tapped. */
+  /* Book description: clamped until "More" is tapped. On phones it shows one line;
+     on desktop it shows as many lines as fit above the catalog rating, which lines
+     up with "Your rating" in the left column. */
   var moreBtn = document.querySelector(".book__more");
   if (moreBtn) {
     var desc = document.getElementById("book-desc");
+    var shelf = document.querySelector(".book-hero .shelf");
+    var rating = document.querySelector(".book-hero .rating");
+    var phone = window.matchMedia("(max-width: 760px)");
+
+    var fitDesc = function () {
+      if (phone.matches || !shelf) { desc.style.removeProperty("--desc-lines"); return; }
+      var lineH = parseFloat(getComputedStyle(desc).lineHeight) || 28;
+      var below = rating ? rating.offsetHeight + 25 : 0;   // rating block incl. its padding and bottom margin
+      var room = shelf.getBoundingClientRect().bottom - desc.getBoundingClientRect().top - below;
+      var wasClamped = desc.classList.contains("is-clamped");
+      desc.classList.remove("is-clamped");
+      var full = desc.scrollHeight;
+      if (wasClamped) desc.classList.add("is-clamped");
+      if (full <= room) {                                   // everything fits: no button needed
+        moreBtn.classList.remove("is-needed");
+        desc.style.setProperty("--desc-lines", "999");
+        return;
+      }
+      moreBtn.classList.add("is-needed");
+      var moreH = moreBtn.offsetHeight + 6;
+      desc.style.setProperty("--desc-lines", String(Math.max(3, Math.floor((room - moreH) / lineH))));
+    };
+
+    /* Unroll / fold with a height animation. Line clamping can't be animated, so the
+       text is unclamped while it moves and the clamp goes back on once it has folded. */
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var running = null;
     moreBtn.addEventListener("click", function () {
-      var clamped = desc.classList.toggle("is-clamped");
-      moreBtn.textContent = clamped ? "More" : "Less";
-      moreBtn.setAttribute("aria-expanded", String(!clamped));
+      var opening = desc.classList.contains("is-clamped") || desc.classList.contains("is-closing");
+      var from = desc.getBoundingClientRect().height;
+      var to;
+      if (running) { running.cancel(); running = null; }
+      desc.classList.remove("is-closing");
+      if (opening) {
+        desc.classList.remove("is-clamped");
+        to = desc.scrollHeight;
+      } else {
+        desc.classList.add("is-clamped");                 // measure the folded height...
+        to = desc.getBoundingClientRect().height;
+        desc.classList.remove("is-clamped");              // ...but keep the full text while it folds
+        desc.classList.add("is-closing");
+      }
+      moreBtn.firstChild.textContent = opening ? "Less" : "More";
+      moreBtn.setAttribute("aria-expanded", String(opening));
+
+      var done = function () {
+        running = null;
+        desc.style.overflow = "";
+        if (!opening) { desc.classList.remove("is-closing"); desc.classList.add("is-clamped"); }
+      };
+      // folding a long text from far down: bring the start of it back into view
+      if (!opening && desc.getBoundingClientRect().top < 0) {
+        desc.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+      }
+      if (reduceMotion.matches || !desc.animate) { done(); return; }
+      desc.style.overflow = "hidden";
+      var ms = Math.min(700, Math.max(320, Math.abs(to - from) * 0.6));
+      running = desc.animate([{ height: from + "px" }, { height: to + "px" }],
+                             { duration: ms, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      running.onfinish = done;
     });
+    fitDesc();
+    window.addEventListener("resize", fitDesc);
+    window.addEventListener("load", fitDesc);
+    if (document.fonts) document.fonts.ready.then(fitDesc);
   }
 
   /* Edit profile -> Colours: show the theme straight away, then save it. */

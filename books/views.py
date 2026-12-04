@@ -421,9 +421,9 @@ def profile(request):
 # Colours for the little preview on each theme card (nav, page, panel, cards, accent).
 THEME_PREVIEWS = {
     "default":  {"nav": "#171717", "hero": "#202628", "panel": "#171717", "card": "#202628", "accent": "#b78600"},
-    "lavender": {"nav": "#7b7cff", "hero": "#72c4c4", "panel": "#7b7cff", "card": "#a9e0fb", "accent": "#4b4f6e"},
-    "steel":    {"nav": "#8ea1ae", "hero": "#c9cdd1", "panel": "#8ea1ae", "card": "#808d95", "accent": "#f5e53f"},
-    "graphite": {"nav": "#727272", "hero": "#bfbfba", "panel": "#727272", "card": "#e6e5e3", "accent": "#3fbfc4"},
+    "lavender": {"nav": "#5259FF", "hero": "#4AB5B5", "panel": "#5259FF", "card": "#8FD9FC", "accent": "#171947"},
+    "steel":    {"nav": "#6C8495", "hero": "#B9BFC2", "panel": "#6C8495", "card": "#5A6C7A", "accent": "#F2E408"},
+    "graphite": {"nav": "#464646", "hero": "#ADACA8", "panel": "#464646", "card": "#E0DEDC", "accent": "#00ADAE"},
 }
 
 

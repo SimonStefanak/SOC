@@ -165,3 +165,43 @@
 ## 3 Dec 2026 · Undo: filters back below the header
 *Prompt:* Undo the previous change.
 - The list pages (Want, Finished, Liked) are back to the earlier layout: title and book count on one line, the filters panel underneath. Template and styles restored exactly as before.
+
+## 4 Dec 2026 · Theme colours from the designer's palettes
+*Prompt:* Use the provided hex palettes for the colour variants instead of the colours picked earlier.
+- **Lavender** now uses 8FD9FC, 464BCB, 171947, 5259FF, 4AB5B5 (blue-violet panels on teal, navy buttons, light-blue cards with indigo text).
+- **Steel** now uses B9BFC2, 2A414E, F2E408, 5A6C7A, 6C8495, 273943, 2D4C5D (blue-grey panels on pale grey, yellow buttons, dark slate text, light text in the footer).
+- **Graphite** now uses E0DEDC, 070707, 00ADAE, 464646, ADACA8 (dark grey panels on stone, teal buttons, near-black text on light cards).
+- One exception: in Steel the lightest palette colour is also the page background, so text fields use a lighter tint of it to stay visible.
+- The footer now has its own text colour per theme (Steel's footer is dark while its nav text is dark too). The preview tiles on Edit profile use the new colours.
+- Checked with screenshots of the homepage in all three themes, plus the Steel book page and settings page.
+
+## 4 Dec 2026 · Smaller, wider book description
+*Prompt:* On book pages, make the description text smaller and its container wider.
+- Description text on the book page went from 22px to 18px (line height 30px to 28px).
+- Its column is now up to 720px wide instead of 440px. The phone layout is unchanged (it was already full width).
+
+## 4 Dec 2026 · Rating level with "Your rating", description cut with More
+*Prompt:* Put the catalog rating at the level of "Your rating" and hide the excess description text with an option to unroll it.
+- On desktop the catalog rating (score, stars, count) now sits at the bottom of the right column, level with the "Your rating" stars on the left.
+- The description is cut to as many lines as fit above the rating (worked out in site.js on load and on resize) and ends in "…". A "More" link unrolls the rest; "Less" folds it back. Short descriptions that fit show no link.
+- Phones keep the existing one-line description with More.
+- Checked with screenshots of a short and a very long description, collapsed and expanded.
+
+## 4 Dec 2026 · Fade on the cut description, clearer More
+*Prompt:* Add a little fade at the bottom of the description and make the "More" link more noticeable.
+- On desktop the last two visible lines of a cut description fade out towards the link (a mask gradient, so it works on every theme).
+- "More" is now bold, slightly larger, in the strong text colour, with a small chevron that flips up when it turns into "Less". It underlines on hover.
+- Phones are unchanged. Checked with a desktop screenshot.
+
+## 4 Dec 2026 · Smooth unroll for the description
+*Prompt:* Make the whole thing smoother, including the unrolling animation.
+- "More" now unrolls the description with a height animation (soft ease-out, 320–700ms depending on how much text there is) and "Less" folds it back the same way; the rating below glides along with it.
+- The bottom fade melts away as the text opens and comes back as it closes (an animatable CSS property, --desc-fade).
+- Folding a long description while scrolled far down scrolls smoothly back to its start. Clicking again mid-animation reverses cleanly.
+- Respects "reduce motion" (no animation then). The link's colour change and chevron flip are eased too.
+- Checked by driving headless Chrome: height 336 → 2324px and back, fade 56px → 0 → 56px, and the text ends clamped again.
+
+## 4 Dec 2026 · Navbar shows only the logo
+*Prompt:* Remove the "BookLog" text from the navbar, keep it in the footer.
+- The navbar now shows just the book-eye logo (it still links home and is labelled "BookLog home" for screen readers). The footer keeps logo + "BookLog".
+- Removed the now-unused navbar wordmark styles.
