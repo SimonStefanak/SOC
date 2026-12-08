@@ -951,7 +951,8 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
    Search page
    ========================================================= */
 .search-hero { background: var(--bg-hero); padding: 48px 0 40px; }
-.search-form { display: flex; gap: var(--space-3); max-width: 720px; }
+.search-hero .current__title { margin-bottom: var(--space-5); }
+.search-form { display: flex; gap: var(--space-3); max-width: 720px; margin: 0 auto; }
 .search-form input {
   flex: 1;
   min-width: 0;

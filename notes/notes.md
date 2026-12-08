@@ -211,3 +211,12 @@
 - When the whole description fits above the rating, site.js marks it as fitting: no fade and no "More" link. If the window is resized so it no longer fits, the fade and link come back.
 - The fade only starts animating after the page has measured the text, so short descriptions don't briefly fade out on load.
 - Checked in headless Chrome: 'Salem's Lot (short) has no fade or link; A Man Named Dave (long) keeps both.
+
+## 4 Dec 2026 · Search bar centred
+*Prompt:* Align the search bar to the centre.
+- On the Search page the search field + button (max 720px wide) and the "Search" heading are now centred, with 24px between heading and bar.
+- Results below keep their normal left-aligned grid. Checked with screenshots at 1440px and phone width.
+
+## 4 Dec 2026 · Search heading back on the left
+*Prompt:* Keep the "Search" text on the left side.
+- The "Search" heading is left-aligned again; only the search bar (field + button) stays centred. The 24px gap under the heading stays.

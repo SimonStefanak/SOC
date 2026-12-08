@@ -201,6 +201,9 @@ MAILERS = {
     },
 }
 
+# NEW: secret admin address. Locally it stays /admin/; on the server set DJANGO_ADMIN_URL in .env.
+ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
+
 
 # Authentication
 LOGIN_URL = 'login'

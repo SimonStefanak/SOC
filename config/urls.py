@@ -16,9 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from django.conf import settings  # NEW
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),  # CHANGED (was: path('admin/', admin.site.urls),)
     path('accounts/', include('django.contrib.auth.urls')),
     path('', include('books.urls')),
 ]
+
