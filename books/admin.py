@@ -36,5 +36,7 @@ class UserBookAdmin(admin.ModelAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "theme")
+    list_display = ("user", "theme", "avatar")
+    # read-only: a picture uploaded here would skip books/avatars.make_avatar()
+    readonly_fields = ("avatar",)
     list_filter = ("theme",)

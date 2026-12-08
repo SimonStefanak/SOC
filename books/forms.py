@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
+from .avatars import make_avatar
 from .models import UserBook
 
 
@@ -68,6 +69,17 @@ class AccountForm(forms.ModelForm):
         if taken.exists():
             raise forms.ValidationError("An account with this email already exists.")
         return email
+
+
+class AvatarForm(forms.Form):
+    """Edit profile -> "Change profile pic". A plain file field: the checking and
+    resizing is done by make_avatar(), so cleaned_data["avatar"] is already the
+    finished 256x256 WebP, ready to save."""
+
+    avatar = forms.FileField(error_messages={"required": "Please choose a picture first."})
+
+    def clean_avatar(self):
+        return make_avatar(self.cleaned_data["avatar"])
 
 
 class DeleteAccountForm(forms.Form):

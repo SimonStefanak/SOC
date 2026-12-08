@@ -1,9 +1,13 @@
-from django.conf import settings
+import uuid
 from decimal import Decimal
+
+from django.conf import settings
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 
@@ -123,8 +127,16 @@ class UserBook(models.Model):
         super().save(*args, **kwargs)
 
 
+def avatar_path(profile, filename):
+    """Where an uploaded profile picture is stored, inside MEDIA_ROOT.
+    The reader's own file name is thrown away: every picture gets a random
+    name, so names can't clash, can't be guessed, and a new picture gets a
+    new address (browsers never show a stale cached one)."""
+    return f"avatars/{profile.user_id}/{uuid.uuid4().hex}.webp"
+
+
 class Profile(models.Model):
-    """Per-reader settings. For now: the colour theme chosen on Edit profile."""
+    """Per-reader settings chosen on Edit profile: colour theme and profile picture."""
 
     class Theme(models.TextChoices):
         DEFAULT = "default", "Default"
@@ -134,6 +146,19 @@ class Profile(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     theme = models.CharField(max_length=20, choices=Theme.choices, default=Theme.DEFAULT)
+    # The database only keeps the file's path (e.g. "avatars/3/9f2c....webp");
+    # the image itself lives on disk under MEDIA_ROOT. Empty = no picture.
+    # Always a 256x256 WebP made by books.avatars.make_avatar(), never the raw upload.
+    avatar = models.ImageField(upload_to=avatar_path, blank=True)
 
     def __str__(self):
         return f"{self.user} ({self.get_theme_display()})"
+
+
+# When a Profile row is deleted (including when the whole account is deleted,
+# which deletes the Profile with it), delete its picture file from disk too.
+# The database only held the path, so nothing else would ever clean the file up.
+@receiver(post_delete, sender=Profile)
+def delete_avatar_file(sender, instance, **kwargs):
+    if instance.avatar:
+        instance.avatar.delete(save=False)

@@ -6,6 +6,7 @@ Run from the project folder:
 notes.md format (kept deliberately simple):
     # Title               -> document title (first line)
     ## Heading            -> a new entry (date + what the prompt was about)
+    ### Sub-heading       -> a section inside a longer entry
     - text                -> bullet point
     any other line        -> plain paragraph
     *Prompt:* text        -> the prompt summary, shown in grey italics
@@ -47,6 +48,7 @@ entry_style = ParagraphStyle("entry", fontName=BOLD, fontSize=13, leading=17, te
 prompt_style = ParagraphStyle("prompt", fontName=BODY, fontSize=9.5, leading=13, textColor=MUTED, spaceAfter=4)
 body_style = ParagraphStyle("body", fontName=BODY, fontSize=10, leading=14, textColor=INK, spaceAfter=4)
 bullet_style = ParagraphStyle("bullet", parent=body_style, spaceAfter=1)
+section_style = ParagraphStyle("section", fontName=BOLD, fontSize=10.5, leading=14, textColor=GOLD, spaceBefore=7, spaceAfter=2)
 
 
 def inline(text):
@@ -77,6 +79,9 @@ def build():
             story.append(Paragraph(inline(line[2:]), title_style))
             story.append(Paragraph("Running notes: a short entry for every change to the project.", subtitle_style))
             story.append(HRFlowable(width="100%", thickness=1.2, color=GOLD, spaceAfter=4))
+        elif line.startswith("### "):
+            flush_bullets()
+            story.append(Paragraph(inline(line[4:]), section_style))
         elif line.startswith("## "):
             flush_bullets()
             story.append(Paragraph(inline(line[3:]), entry_style))

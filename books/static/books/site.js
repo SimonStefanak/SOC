@@ -26,6 +26,16 @@
       });
     });
 
+  /* Profile picture: send the form as soon as a file is picked (no separate "Upload" click). */
+  document.querySelectorAll(".avatar-form input[type=file]").forEach(function (input) {
+    input.addEventListener("change", function () {
+      if (!input.files.length) return;
+      var label = input.form.querySelector("label");
+      if (label) label.textContent = "Uploading…";
+      input.form.submit();
+    });
+  });
+
   /* Shelf filters apply as soon as you pick an option. */
   document.querySelectorAll(".filters .filters__select").forEach(function (select) {
     select.addEventListener("change", function () { select.form.submit(); });

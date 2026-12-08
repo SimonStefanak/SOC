@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -143,3 +144,91 @@ class ResetFiltersTests(TestCase):
         for query in ("?added=7", "?sort=title"):
             response = self.client.get(url + query)
             self.assertContains(response, f'<a class="filters__reset" href="{url}">Reset filters</a>', html=True)
+
+
+import shutil
+import tempfile
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
+
+from .models import Profile
+
+MEDIA_TMP = tempfile.mkdtemp()   # tests write pictures here, never into the real media/ folder
+
+
+def picture(size=(800, 600), fmt="JPEG", exif=False):
+    """An in-memory test picture, uploaded the way a browser would send it."""
+    out = BytesIO()
+    image = Image.new("RGB", size, (200, 30, 30))
+    kwargs = {}
+    if exif:
+        data = Image.Exif()
+        data[0x010F] = "SecretCamera"     # "Make" tag, should not survive
+        kwargs["exif"] = data
+    image.save(out, format=fmt, **kwargs)
+    return SimpleUploadedFile(f"me.{fmt.lower()}", out.getvalue(), content_type=f"image/{fmt.lower()}")
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
+class AvatarTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_TMP, ignore_errors=True)
+
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+
+    def upload(self, file):
+        return self.client.post(reverse("edit_profile"), {"form": "avatar", "avatar": file})
+
+    def test_upload_is_turned_into_256px_webp_without_metadata(self):
+        response = self.upload(picture(exif=True))
+        self.assertRedirects(response, reverse("edit_profile"))
+        avatar = Profile.objects.get(user=self.user).avatar
+        self.assertTrue(avatar.name.startswith(f"avatars/{self.user.pk}/"))
+        self.assertTrue(avatar.name.endswith(".webp"))
+        with Image.open(avatar.path) as stored:
+            self.assertEqual(stored.format, "WEBP")
+            self.assertEqual(stored.size, (256, 256))
+            self.assertNotIn(0x010F, stored.getexif())
+        # shown in the nav on every page
+        self.assertContains(self.client.get(reverse("home")), avatar.url)
+
+    def test_not_a_picture_is_rejected(self):
+        fake = SimpleUploadedFile("evil.jpg", b"<script>alert(1)</script>", content_type="image/jpeg")
+        response = self.upload(fake)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "isn&#x27;t a picture we can read")
+        self.assertFalse(Profile.objects.filter(user=self.user).exclude(avatar="").exists())
+
+    def test_too_big_file_is_rejected(self):
+        big = SimpleUploadedFile("big.jpg", b"0" * (5 * 1024 * 1024 + 1), content_type="image/jpeg")
+        self.assertContains(self.upload(big), "too big")
+
+    def test_new_picture_replaces_and_deletes_old_file(self):
+        self.upload(picture())
+        old_path = Profile.objects.get(user=self.user).avatar.path
+        self.upload(picture(fmt="PNG"))
+        new = Profile.objects.get(user=self.user).avatar
+        self.assertNotEqual(new.path, old_path)
+        self.assertFalse(os.path.exists(old_path))
+        self.assertTrue(os.path.exists(new.path))
+
+    def test_remove_picture_deletes_file(self):
+        self.upload(picture())
+        path = Profile.objects.get(user=self.user).avatar.path
+        self.client.post(reverse("edit_profile"), {"form": "avatar-remove"})
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(Profile.objects.get(user=self.user).avatar)
+
+    def test_deleting_account_deletes_picture(self):
+        self.upload(picture())
+        path = Profile.objects.get(user=self.user).avatar.path
+        self.client.post(reverse("edit_profile"), {"form": "delete", "password": "s3cret-pass-123"})
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+        self.assertFalse(os.path.exists(path))

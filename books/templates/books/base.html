@@ -49,7 +49,8 @@
       {% if user.is_authenticated %}
       {% url 'profile' as profile_url %}
       <a class="nav__avatar" href="{{ profile_url }}" aria-label="Your profile" title="{{ user.username }}"{% if request.path == profile_url %} aria-current="page"{% endif %}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        {# my_avatar_url comes from books/context_processors.py; empty = no picture yet #}
+        {% if my_avatar_url %}<img src="{{ my_avatar_url }}" alt="">{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>{% endif %}
       </a>
       {% else %}
       <a class="nav__avatar" href="{% url 'login' %}?next={{ request.path|urlencode }}" aria-label="Log in" title="Log in">

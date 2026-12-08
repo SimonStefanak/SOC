@@ -172,6 +172,19 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
+# Uploaded files (profile pictures)
+# "Static" files are ours and ship with the code; "media" files are uploaded by
+# readers while the site runs. They live in their own folder, outside the code
+# and out of git, and are reached at /media/<path>.
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Who hands out /media/ files. On a real server the web server (nginx, ...)
+# should do it, and this stays off. With DEBUG off, runserver won't do it by
+# itself, so for local work set DJANGO_SERVE_MEDIA=True in .env and Django will.
+SERVE_MEDIA = env_bool("DJANGO_SERVE_MEDIA", default=DEBUG)
+
+
 # HTTPS
 # Switched on only when DEBUG is off, so local `runserver` keeps working over plain http.
 if not DEBUG:

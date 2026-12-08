@@ -305,3 +305,75 @@
 - Want / Finished / Liked: a "Reset filters" link now sits just left of the dropdowns. It appears only when a date or genre filter or a non-default sort is set, and goes back to the plain list.
 - Phone: the link sits on its own line under the dropdowns, on the right.
 - The view passes a new "customised" flag for this. 2 new tests (no link on the plain list; link shown with a filter or with a sort); all 15 pass. Checked with screenshots at 1440px and phone width.
+
+## 8 Dec 2026 · Profile pictures (how they work)
+*Prompt:* Make profile pictures possible, and explain carefully how it works and what was added to the code.
+
+### What you can do now
+- On Edit profile, click "Change profile pic", pick a photo, and it is saved straight away (no extra button to press). A "Remove picture" link appears once you have one.
+- Accepted: JPG, PNG, WebP or GIF, up to 5 MB. The picture is cropped to a square from the middle, so put the important part in the centre.
+- Your picture then shows in four places: the round avatar in the top bar (every page), the big circle on your profile, the preview on Edit profile, and a small circle next to your name on reviews other readers see.
+- If something is wrong (not a picture, too big), Edit profile shows a red message under the picture and nothing is saved.
+
+### The big idea: static files vs. media files
+Until now, every file the site served was a *static* file: CSS, JavaScript and the logo. They are written by us, ship with the code and never change while the site runs. Profile pictures are different: readers upload them while the site is running. Django calls those *media* files and keeps them apart.
+- `MEDIA_ROOT` (settings.py) is the folder on disk where uploads are stored: `media/` next to manage.py. It is created automatically the first time someone uploads a picture.
+- `MEDIA_URL` is the web address prefix for them: `/media/`. A file at `media/avatars/3/9f2c…webp` is reached at `/media/avatars/3/9f2c…webp`.
+- `media/` is in .gitignore: uploads are data, like the database, not code. Back it up together with db.sqlite3.
+- The database does not store the image itself. The new `avatar` column on the Profile table only stores the file's path as text, e.g. `avatars/3/9f2c….webp`. An empty value means "no picture".
+
+### The journey of one picture, step by step
+- 1. The browser sends the file. A normal form can only send text, so the picture form has `enctype="multipart/form-data"`, which lets it carry a file. The real file input is hidden (`sr-only`); the gold "Change profile pic" button is its label, so clicking the button opens the file picker. site.js submits the form as soon as a file is chosen. Without JavaScript, a plain "Upload" button shows instead.
+- 2. Django receives it. Uploaded files arrive in `request.FILES` (not `request.POST`). The `edit_profile` view sees the hidden field `form=avatar` and hands the file to `AvatarForm`.
+- 3. The file is checked and rebuilt (books/avatars.py, `make_avatar`). This is the important part; see the next section.
+- 4. It is saved. `profile.avatar.save(...)` writes the finished image into MEDIA_ROOT under a new random name and puts that path into the database. If you had an older picture, its file is deleted right after.
+- 5. It is shown. On every page, the context processor (books/context_processors.py) looks up your Profile once and gives the templates `my_avatar_url`. The templates show `<img src="{{ my_avatar_url }}">` when it's set, and the outline placeholder icon when it isn't.
+- 6. The browser fetches `/media/avatars/…webp` and Django sends the file (see "Who serves /media/" below).
+
+### Why the upload is rebuilt instead of stored as it is
+Storing whatever someone uploads and showing it to other people is one of the classic ways websites get hurt. So the original file is never kept. `make_avatar()` uses Pillow (the standard Python image library) to:
+- Check the size first: anything over 5 MB is refused before it is even opened.
+- Open it as an image. If Pillow can't read it as JPEG, PNG, WebP or GIF, it isn't a picture (for example a script renamed to .jpg), so it is refused. The file name and the type the browser claims are not trusted at all.
+- Check the pixel count before unpacking: at most 40 million pixels. A tiny file can claim to be gigantic (a "decompression bomb") and eat all the server's memory when unpacked. This stops that.
+- Turn it the right way up. Phones often store photos sideways plus a note "rotate me" (EXIF orientation); that note is applied.
+- Crop the largest centred square and shrink it to 256 × 256 pixels.
+- Save a brand-new WebP file from just the pixels. Everything that isn't pixels is gone: GPS location, camera model, date taken, hidden extra data. A 12-megapixel phone photo ends up around 10–20 KB, and every avatar is the same size and format.
+
+### Random file names
+`avatar_path()` in models.py names every picture `avatars/<user id>/<random 32 characters>.webp`. The uploader's own file name is thrown away, so it can't clash with another file, can't contain tricks like `../`, and can't be guessed. Because a new upload gets a new name, browsers never keep showing an old cached picture.
+
+### Cleaning up files
+Deleting a database row does not delete the file it points to, so this is handled explicitly:
+- New picture uploaded: the old file is deleted right after the new one is saved.
+- "Remove picture": the file is deleted and the column is emptied.
+- Account deleted: deleting the user also deletes their Profile row. A small signal handler in models.py (`delete_avatar_file`, run on Django's `post_delete` signal for Profile) then deletes the picture file. Nothing is left behind in media/.
+
+### Who serves /media/ (development vs. a real server)
+- With DEBUG off (as we set it earlier), Django doesn't serve uploaded files by itself. A new setting `SERVE_MEDIA` decides whether Django should. It is read from `DJANGO_SERVE_MEDIA` in .env. I set it to True in your .env, so pictures work with runserver.
+- config/urls.py adds the `/media/<path>` address only when SERVE_MEDIA is on. It uses Django's `serve()` view, which only ever reads files inside MEDIA_ROOT.
+- On a real server, leave it off and let the web server (nginx, Apache, or the hosting's "static/media files" setting) hand out the media/ folder at /media/. That's faster, and it's what Django recommends. .env.example explains this.
+
+### Files added or changed
+- books/avatars.py (new): `make_avatar()`, the check-and-rebuild step, with the limits at the top (size, pixel count, formats, 256 px).
+- books/models.py: new `avatar` field on Profile, `avatar_path()` for the random names, and the `delete_avatar_file` clean-up handler.
+- books/migrations/0009_profile_avatar.py (new): adds the column to the database (already applied with `migrate`).
+- books/forms.py: new `AvatarForm`. Its `clean_avatar()` runs `make_avatar()`, so a valid form already holds the finished picture.
+- books/views.py: `edit_profile` handles two new actions, `avatar` (upload) and `avatar-remove`. The book page also loads each reviewer's profile in the same query (`select_related("user__profile")`), so the pictures add no extra database queries.
+- books/context_processors.py: besides the theme, it now gives every page `my_avatar_url` (still one small query).
+- Templates: base.html (top-bar avatar), profile/index.html and profile/edit.html (big circle; upload and remove forms), book/index.html (small picture beside each reviewer's name).
+- style.css: pictures fill their circle; the small review avatar; the upload button, hint and "Remove picture" link. site.js: upload as soon as a file is picked.
+- config/settings.py: `MEDIA_ROOT`, `MEDIA_URL`, `SERVE_MEDIA`. config/urls.py: the /media/ address.
+- admin.py: the picture is shown but read-only in the admin, because an upload there would skip the safety step.
+- requirements.txt: added `Pillow==13.0.0` (it was installed, but not listed, so a fresh install would have missed it). .gitignore: `media/`. .env: `DJANGO_SERVE_MEDIA=True`. .env.example: notes on that setting.
+- notes/build_pdf.py: understands `###` sub-headings (used in this entry).
+
+### Tests (6 new, 21 in total, all passing)
+- A real photo with hidden camera data comes out as a 256 × 256 WebP with the camera data gone, stored under avatars/<id>/, and its address appears in the top bar.
+- A text file pretending to be a .jpg is refused with a friendly message, and nothing is saved.
+- A file over 5 MB is refused.
+- Uploading a second picture deletes the first file; "Remove picture" deletes the file; deleting the account deletes the file.
+- The tests write pictures into a temporary folder, never into the real media/.
+
+### Good to know
+- No cropping tool yet: the picture is always cut from the middle. A drag-to-crop step could be added later.
+- I checked everything with screenshots: top bar, profile, Edit profile, and a review seen by another reader. Your real account was not changed: the test picture was added inside a database transaction that was then rolled back.

@@ -568,7 +568,7 @@ main { flex: 1; display: flex; flex-direction: column; }
 .review-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
 /* grey bubbles on the coal band, light text */
 .review { padding: 20px 20px 23px; background: var(--slate); border-radius: var(--radius-xl); color: var(--text); font-size: var(--fs-body); line-height: 18px; }
-.review__head { display: flex; align-items: baseline; justify-content: space-between; }
+.review__head { display: flex; align-items: center; justify-content: space-between; }
 .review__name { font-size: var(--fs-md); font-weight: 700; color: var(--text-strong); }
 .review__date { color: var(--text-muted); }
 .review .stars { margin: 9px 0 12px; color: var(--gold); }
@@ -1138,6 +1138,15 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .avatar svg { fill: none; stroke: currentColor; stroke-linecap: round; }
 .avatar--xl { width: 112px; height: 112px; }
 .avatar--xl svg { width: 72px; height: 72px; stroke-width: 1.9; }
+/* an uploaded picture fills the circle (it is already a square, see books/avatars.py) */
+.avatar { overflow: hidden; }
+.avatar img,
+.nav__avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nav__avatar:has(img) { overflow: hidden; }
+/* small one next to a reviewer's name */
+.avatar--sm { display: inline-grid; width: 24px; height: 24px; margin-right: 8px; vertical-align: middle; }
+.avatar--sm svg { width: 16px; height: 16px; stroke-width: 2; }
+.review__name { display: inline-flex; align-items: center; }
 
 /* ---- profile header band (same max width as "Recently read" below it) ---- */
 .profile-hero { background: var(--bg-hero); padding: 43px 0 68px; }
@@ -1212,10 +1221,33 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .settings__head .link { font-size: var(--fs-md); color: var(--text-muted); }
 .settings__head .link:hover { color: var(--text-strong); }
 
-/* the button is right-aligned to the field column below it */
-.settings__pic { display: flex; align-items: center; gap: var(--space-5); width: min(457px, 100%); margin-bottom: 21px; }
-.settings__pic .btn-gold { margin-left: auto; }
+/* picture on the left; "Change profile pic" (and "Remove picture" under it)
+   right-aligned to the field column below */
+.settings__pic { display: flex; align-items: center; gap: var(--space-5); width: min(457px, 100%); margin-bottom: 8px; }
+.settings__pic-actions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); margin-left: auto; }
+.avatar-form { display: flex; gap: var(--space-2); }
 .btn-gold:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+/* the real file input is hidden (.sr-only); its label is the gold button */
+.btn-gold:is(label) { display: inline-flex; align-items: center; cursor: pointer; }
+.avatar-form input:focus-visible + label { box-shadow: var(--ring, 0 0 0 3px rgb(183 134 0 / 0.55)); }
+/* "Upload" is only needed without JavaScript (site.js sends the form once a file is picked) */
+.js .avatar-form__submit { display: none; }
+.settings__pic-hint { width: min(457px, 100%); margin: 0 0 21px; font-size: var(--fs-xs); line-height: 17px; color: var(--text-muted); }
+.settings__pic-error { width: min(457px, 100%); margin: 0 0 6px; }
+
+/* a button that looks like a quiet text link ("Remove picture") */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-button:hover { color: var(--text-strong); }
 
 .settings__form { width: min(457px, 100%); margin-bottom: 32px; }
 .settings__legend { margin: 0 0 7px; font-size: var(--fs-xs); font-weight: 700; line-height: 15px; color: var(--text-strong); }

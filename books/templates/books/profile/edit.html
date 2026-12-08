@@ -9,11 +9,31 @@
       <a class="link" href="{% url 'profile' %}">Back to profile</a>
     </div>
 
-    <!-- Profile picture: not built yet, so the button is shown but does nothing. -->
+    <!-- Profile picture. The real file input is hidden; the gold "Change profile pic"
+         label opens it, and site.js sends the form as soon as a file is picked.
+         enctype="multipart/form-data" is what lets a form carry a file at all. -->
     <div class="settings__pic">
-      <span class="avatar avatar--xl" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg></span>
-      <button type="button" class="btn-gold" disabled title="Coming soon">Change profile pic</button>
+      <span class="avatar avatar--xl" aria-hidden="true">{% if my_avatar_url %}<img src="{{ my_avatar_url }}" alt="">{% else %}<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>
+      <div class="settings__pic-actions">
+        <form class="avatar-form" action="{% url 'edit_profile' %}" method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="form" value="avatar">
+          <input class="sr-only" type="file" id="avatar-file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"
+                 {% if avatar_form.avatar.errors %}aria-invalid="true" aria-describedby="avatar-error"{% endif %}>
+          <label class="btn-gold" for="avatar-file">Change profile pic</label>
+          <button type="submit" class="btn-gold avatar-form__submit">Upload</button>
+        </form>
+        {% if my_avatar_url %}
+        <form action="{% url 'edit_profile' %}" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="form" value="avatar-remove">
+          <button type="submit" class="link-button">Remove picture</button>
+        </form>
+        {% endif %}
+      </div>
     </div>
+    {% if avatar_form.avatar.errors %}<p class="field__error settings__pic-error" id="avatar-error">{{ avatar_form.avatar.errors|join:" " }}</p>{% endif %}
+    <p class="settings__pic-hint">JPG, PNG, WebP or GIF, up to 5 MB. It's cropped to a square from the middle.</p>
 
     <!-- Each block is its own POST; the hidden "form" field tells the view which one. -->
     <form class="settings__form" action="{% url 'edit_profile' %}" method="post" novalidate>

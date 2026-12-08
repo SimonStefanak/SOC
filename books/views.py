@@ -16,7 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
-from .forms import AccountForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm
+from .forms import AccountForm, AvatarForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm
 from .models import Book, Genre, Profile, UserBook
 
 
@@ -330,7 +330,7 @@ def book(request, book_id):
     reviews = (
         book.user_books.exclude(review_text__isnull=True)
         .exclude(review_text="")
-        .select_related("user")
+        .select_related("user", "user__profile")   # profile: the reviewer's picture
         .order_by("-updated_at")
     )
     if request.user.is_authenticated:
@@ -453,15 +453,35 @@ THEME_PREVIEWS = {
 @login_required
 def edit_profile(request):
     """Edit profile. Each block on the page is its own form; the hidden "form"
-    field says which one was sent. The profile picture isn't built yet."""
+    field says which one was sent."""
     user = request.user
     account_form = AccountForm(instance=user)
     password_form = PasswordChangeForm(user)
     delete_form = DeleteAccountForm(user)
+    avatar_form = AvatarForm()
 
     if request.method == "POST":
         which = request.POST.get("form")
-        if which == "account":
+        if which == "avatar":
+            # request.FILES holds uploaded files (the form must be multipart/form-data)
+            avatar_form = AvatarForm(request.POST, request.FILES)
+            if avatar_form.is_valid():
+                profile, _ = Profile.objects.get_or_create(user=user)
+                old = profile.avatar.name
+                # save() writes the new file to disk under a fresh random name
+                # (see avatar_path) and stores that path on the profile
+                profile.avatar.save("avatar.webp", avatar_form.cleaned_data["avatar"], save=True)
+                if old:
+                    profile.avatar.storage.delete(old)   # the old picture is no longer used
+                messages.success(request, "Profile picture saved.")
+                return redirect("edit_profile")
+        elif which == "avatar-remove":
+            profile = Profile.objects.filter(user=user).first()
+            if profile and profile.avatar:
+                profile.avatar.delete(save=True)   # deletes the file and empties the field
+                messages.success(request, "Profile picture removed.")
+            return redirect("edit_profile")
+        elif which == "account":
             account_form = AccountForm(request.POST, instance=user)
             if account_form.is_valid():
                 account_form.save()
@@ -499,4 +519,5 @@ def edit_profile(request):
         "account_form": account_form,
         "password_form": password_form,
         "delete_form": delete_form,
+        "avatar_form": avatar_form,
     })

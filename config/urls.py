@@ -15,8 +15,9 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.conf import settings  # NEW
+from django.views.static import serve
 
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),  # CHANGED (was: path('admin/', admin.site.urls),)
@@ -24,3 +25,9 @@ urlpatterns = [
     path('', include('books.urls')),
 ]
 
+# Uploaded profile pictures at /media/<path>, when Django is the one serving them
+# (see SERVE_MEDIA in settings.py). serve() only reads files inside MEDIA_ROOT.
+if settings.SERVE_MEDIA:
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    ]

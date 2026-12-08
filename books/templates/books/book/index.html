@@ -168,7 +168,11 @@
         {% for r in reviews %}
         <li class="review">
           <div class="review__head">
-            <strong class="review__name">{{ r.user.get_full_name|default:r.user.username }}</strong>
+            <strong class="review__name">
+              {# the reviewer's picture, or a small placeholder (a reader without a Profile row just gets the placeholder) #}
+              <span class="avatar avatar--sm" aria-hidden="true">{% if r.user.profile.avatar %}<img src="{{ r.user.profile.avatar.url }}" alt="" loading="lazy">{% else %}<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>
+              {{ r.user.get_full_name|default:r.user.username }}
+            </strong>
             <time class="review__date" datetime="{{ r.updated_at|date:'Y-m-d' }}">{{ r.updated_at|date:"j M Y" }}</time>
           </div>
           {% if r.rating %}<span class="stars" style="--rating: {{ r.rating|rating_num }}" role="img" aria-label="{{ r.rating|rating_num }} out of 5 stars"></span>{% endif %}

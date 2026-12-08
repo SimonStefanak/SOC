@@ -5,8 +5,8 @@
 {% block content %}
 <section class="profile-hero">
   <div class="container profile-hero__inner">
-    <!-- the profile picture isn't built yet: everyone gets the placeholder -->
-    <span class="avatar avatar--xl" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg></span>
+    <!-- your picture, or the outline placeholder until you upload one -->
+    <span class="avatar avatar--xl" aria-hidden="true">{% if my_avatar_url %}<img src="{{ my_avatar_url }}" alt="">{% else %}<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>
     <h1 class="profile__name">{{ user.username }}</h1>
     <a class="btn-pill" href="{% url 'edit_profile' %}">Edit</a>
 
