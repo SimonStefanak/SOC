@@ -377,3 +377,13 @@ Deleting a database row does not delete the file it points to, so this is handle
 ### Good to know
 - No cropping tool yet: the picture is always cut from the middle. A drag-to-crop step could be added later.
 - I checked everything with screenshots: top bar, profile, Edit profile, and a review seen by another reader. Your real account was not changed: the test picture was added inside a database transaction that was then rolled back.
+
+## 8 Dec 2026 · Currently-reading card edge to edge again
+*Prompt:* Make the currently-reading card full width again, without changing anything else about it.
+- The card spans the page column again (no longer shrink-to-fit). Its content (cover, text, review box, alignment) is unchanged and stays grouped in the middle of the card.
+- Phone unchanged. Checked with a screenshot at 1440px.
+
+## 8 Dec 2026 · Currently-reading card content on the left
+*Prompt:* Align the card's content to the left.
+- The cover, text and review box now start at the card's left edge (they were centred); the free space is on the right. The card stays full width; nothing else changed.
+- Checked with a screenshot at 1440px. Phone unchanged.

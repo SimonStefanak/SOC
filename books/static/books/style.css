@@ -627,13 +627,10 @@ main { flex: 1; display: flex; flex-direction: column; }
    ========================================================= */
 .home-hero { background: var(--bg-hero); padding: 56px 0; }
 
-/* the card hugs its content (cover, text, review) and sits in the middle of the page */
+/* the card spans the page column; its content (cover, text, review) starts at the left */
 .current {
   display: flex;
   align-items: stretch;   /* text and review columns share the cover's top and bottom edges */
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
   gap: 28px;
   padding: 28px;
   background: var(--coal);
