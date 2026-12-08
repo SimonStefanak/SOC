@@ -2,6 +2,7 @@
 
 from django.conf import settings
 
+from .forms import REVIEW_MAX_LENGTH
 from .models import Profile
 
 
@@ -20,4 +21,9 @@ def site_theme(request):
                 avatar_url = settings.MEDIA_URL + row[1]
     if theme == Profile.Theme.DEFAULT:
         theme = ""
-    return {"site_theme": theme, "my_avatar_url": avatar_url}
+    return {
+        "site_theme": theme,
+        "my_avatar_url": avatar_url,
+        # the review limit, for maxlength on the review boxes (kept in one place: forms.py)
+        "review_max_length": REVIEW_MAX_LENGTH,
+    }

@@ -387,3 +387,32 @@ Deleting a database row does not delete the file it points to, so this is handle
 *Prompt:* Align the card's content to the left.
 - The cover, text and review box now start at the card's left edge (they were centred); the free space is on the right. The card stays full width; nothing else changed.
 - Checked with a screenshot at 1440px. Phone unchanged.
+
+## 8 Dec 2026 · Reviews limited to 3000 characters
+*Prompt:* Set the review limit to 3000 characters.
+- Reviews can now be at most 3000 characters, on both the book page ("Save review") and the homepage card (autosave). The limit is checked on the server, so it can't be bypassed, and the text boxes carry maxlength="3000", so typing simply stops there.
+- The number lives in one place: `REVIEW_MAX_LENGTH` in books/forms.py. The templates get it through the context processor (`review_max_length`).
+- New `clean_review()` helper (forms.py), used by both save paths. It turns Windows-style line breaks (\r\n, which browsers send) into a single \n before counting. Otherwise a review the browser allowed at exactly 3000 characters could be refused for having line breaks.
+- Too long: the book page shows the usual red message ("Reviews can be up to 3000 characters (this one has N)"), and the homepage card shows it in place of "✓ Saved". Nothing is saved.
+- No database change was needed (the column has no length of its own). No existing review was over the limit.
+- 4 new tests (3000 with line breaks accepted, 3001 refused, same limit on the homepage autosave, maxlength on the box); all 25 pass.
+
+## 8 Dec 2026 · Character counter under the review box
+*Prompt:* add a character counter under the review box.
+- Under the review box on the book page and on the homepage "Currently reading" card there is now a small line like `6 / 3,000`. It sits on the right, in small muted text.
+- The counter **turns gold** in the last 10% (2,700 characters and up) and **red** at the 3,000 limit, where the box's `maxlength` stops any more typing.
+- **How it works:** the template has an empty `<p class="char-count" data-count-for="review">`. `site.js` finds each one, reads the `maxlength` of the box it points to, and rewrites the text on every `input` event. Clicking "New review" empties the box from script, which fires no `input` event, so the counter also refreshes after that click.
+- The textarea has `aria-describedby` pointing at the counter, so screen readers read the count along with the box.
+- Without JavaScript the counter is hidden (`.js .char-count`), so an empty line never shows up.
+- The browser counts a line break as 1 character, the same as the server after `clean_review` turns `\r\n` into `\n`, so the counter and the server agree on the limit.
+- Files: `book/index.html`, `home/index.html`, `site.js`, `style.css` (the spacing above the buttons now follows the counter), plus a new test (26 tests pass).
+
+## 8 Dec 2026 · One-row genres and books, phone profile header
+*Prompt:* keep "Favourite by genre" to one row on every screen size, show only one row of books in "Recently read" on the profile, and make the top of the profile look right on small screens.
+- **Favourite by genre (homepage):** the list got the class `chips--one-row`. The list is exactly one chip tall (`max-height` 44px, 32px on phones) with `overflow: hidden`, so a chip that would wrap onto a second row is cut off whole, never by half. On a phone you see as many genres as fit, most-read first.
+- The chips now **fade in** in place instead of rising from below, so they never look clipped while the entrance animation plays.
+- **Recently read (profile):** the grid has a fixed column count that changes with the screen width: 6 columns, then 5 below 1100px, 4 below 900px, 3 below 760px and 2 below 480px. Cards that would start a second row are hidden with `li:nth-child(n + cols+1) { display: none }`.
+- Hiding cards with `nth-child` (rather than clipping with overflow) means the hover lift and shadow of the cards are never cut off.
+- **"See all"** is now shown whenever there are finished books, because on smaller screens some of the six are hidden and the full list is on the Finished page.
+- **Profile header on phones:** it is now one centred column: picture (96px), name, the two numbers, then the Edit button (moved last with `order: 1`). Before, the Edit button floated at the far right and the stats sat on their own left-aligned line. Desktop is unchanged.
+- Files: `home/index.html`, `profile/index.html`, `style.css`, `motion.css`.

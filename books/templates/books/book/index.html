@@ -149,7 +149,9 @@
 
         <label for="review">Your review</label>
         {# a saved review shows as a grey bubble until you click in and change it (site.js) #}
-        <textarea id="review" name="review_text" placeholder="What did you think?"{% if entry.review_text %} class="is-saved"{% endif %}>{{ entry.review_text|default_if_none:'' }}</textarea>
+        <textarea id="review" name="review_text" placeholder="What did you think?" maxlength="{{ review_max_length }}" aria-describedby="review-count"{% if entry.review_text %} class="is-saved"{% endif %}>{{ entry.review_text|default_if_none:'' }}</textarea>
+        {# "123 / 3000", kept up to date by site.js #}
+        <p class="char-count" id="review-count" data-count-for="review"></p>
         {% if not entry.review_text %}<p class="review-form__hint">Your rating comes from the stars above.</p>{% endif %}
         <div class="review-form__actions">
           <button type="submit" class="btn-gold">Save review</button>

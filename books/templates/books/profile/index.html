@@ -21,7 +21,8 @@
   <div class="container">
     <div class="profile-shelf__head">
       <h2 class="section__title">Recently read</h2>
-      {% if finished_count > recent|length %}<a class="link" href="{% url 'finished' %}">See all</a>{% endif %}
+      {# always offered: on smaller screens only part of the row fits, the rest is on the Finished page #}
+      {% if recent %}<a class="link" href="{% url 'finished' %}">See all</a>{% endif %}
     </div>
 
     {% if recent %}

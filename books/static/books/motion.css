@@ -84,7 +84,9 @@ body { text-rendering: optimizeLegibility; }
   animation: rise var(--dur-4) var(--ease-out) both;
   animation-delay: min(calc(var(--i, 0) * 45ms), 540ms);
 }
-.genres > li { animation-name: fade; }
+/* genre chips fade in place: rising from below would show them cut off by their one-row box */
+.genres > li,
+.chips--one-row > li { animation-name: fade; }
 
 /* =========================================================
    Navigation

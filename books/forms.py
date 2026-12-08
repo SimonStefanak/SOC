@@ -27,6 +27,22 @@ class ShelfForm(forms.ModelForm):
         return cleaned
 
 
+REVIEW_MAX_LENGTH = 3000   # characters; the textareas carry the same number as maxlength
+
+
+def clean_review(text):
+    """Tidy a review and check its length. Browsers send each line break as two
+    characters (\\r\\n) but count it as one for maxlength, so line breaks are
+    turned into a single \\n before counting; otherwise a review the browser
+    allowed could be refused here."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(text) > REVIEW_MAX_LENGTH:
+        raise forms.ValidationError(
+            f"Reviews can be up to {REVIEW_MAX_LENGTH} characters (this one has {len(text)})."
+        )
+    return text
+
+
 class ReviewForm(ShelfForm):
     """Everything on the card plus the review text: used by the "Save review" button."""
 
@@ -34,7 +50,7 @@ class ReviewForm(ShelfForm):
         fields = ShelfForm.Meta.fields + ["review_text"]
 
     def clean_review_text(self):
-        return (self.cleaned_data.get("review_text") or "").strip()
+        return clean_review(self.cleaned_data.get("review_text"))
 
 
 class RegisterForm(UserCreationForm):

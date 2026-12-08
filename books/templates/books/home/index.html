@@ -35,7 +35,9 @@
             data-quick-url="{% url 'quick_update' current.book.pk %}" data-rating="{{ current.rating|rating_num }}">
         {% csrf_token %}
         <label for="home-review">Your review</label>
-        <textarea id="home-review" name="review_text" placeholder="What did you think?"{% if current.review_text %} class="is-saved"{% endif %}>{{ current.review_text|default_if_none:'' }}</textarea>
+        <textarea id="home-review" name="review_text" placeholder="What did you think?" maxlength="{{ review_max_length }}" aria-describedby="home-review-count"{% if current.review_text %} class="is-saved"{% endif %}>{{ current.review_text|default_if_none:'' }}</textarea>
+        {# "123 / 3000", kept up to date by site.js #}
+        <p class="char-count" id="home-review-count" data-count-for="home-review"></p>
 
         <div class="shelf__field shelf__field--rating">
           <span class="shelf__label" id="home-rating-label">Your rating</span>
@@ -125,7 +127,7 @@
     <h2 class="section__title section__title--genres">Favourite by genre</h2>
 
     {% if top_genres %}
-    <ul class="chips">
+    <ul class="chips chips--one-row">
       {% for genre in top_genres %}
       <li><span title="{{ genre.read_count }} book{{ genre.read_count|pluralize }} finished">{{ genre.name }}</span></li>
       {% endfor %}

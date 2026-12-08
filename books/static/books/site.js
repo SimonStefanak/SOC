@@ -26,6 +26,26 @@
       });
     });
 
+  /* Review boxes: "123 / 3000" under the box. It turns gold in the last 10%
+     and red at the limit (the box's maxlength stops typing there). */
+  document.querySelectorAll(".char-count[data-count-for]").forEach(function (counter) {
+    var box = document.getElementById(counter.dataset.countFor);
+    if (!box) return;
+    var max = Number(box.getAttribute("maxlength")) || 0;
+    function update() {
+      var used = box.value.length;
+      counter.textContent = used.toLocaleString() + " / " + max.toLocaleString();
+      counter.classList.toggle("is-near", used >= max * 0.9 && used < max);
+      counter.classList.toggle("is-full", used >= max);
+    }
+    box.addEventListener("input", update);
+    update();
+    // "New review" empties the box from script, which fires no "input" event
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-review-new]")) setTimeout(update, 0);
+    });
+  });
+
   /* Profile picture: send the form as soon as a file is picked (no separate "Upload" click). */
   document.querySelectorAll(".avatar-form input[type=file]").forEach(function (input) {
     input.addEventListener("change", function () {

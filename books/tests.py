@@ -232,3 +232,41 @@ class AvatarTests(TestCase):
         self.client.post(reverse("edit_profile"), {"form": "delete", "password": "s3cret-pass-123"})
         self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
         self.assertFalse(os.path.exists(path))
+
+
+class ReviewLimitTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.entry = UserBook.objects.create(user=self.user, book=self.book, status=UserBook.Status.READ)
+
+    def save_review(self, text):
+        return self.client.post(reverse("book", args=[self.book.pk]), {"status": "read", "review_text": text})
+
+    def test_3000_characters_with_line_breaks_is_accepted(self):
+        # 2999 letters + one line break the browser sends as \r\n: 3000 characters as the browser counts them
+        text = "a" * 1500 + "\r\n" + "b" * 1499
+        self.save_review(text)
+        self.entry.refresh_from_db()
+        self.assertEqual(len(self.entry.review_text), 3000)
+        self.assertNotIn("\r", self.entry.review_text)
+
+    def test_3001_characters_is_refused(self):
+        self.save_review("a" * 3001)
+        self.entry.refresh_from_db()
+        self.assertFalse(self.entry.review_text)
+
+    def test_homepage_autosave_has_the_same_limit(self):
+        url = reverse("quick_update", args=[self.book.pk])
+        self.assertEqual(self.client.post(url, {"review_text": "a" * 3001}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"review_text": "a" * 3000}).status_code, 200)
+
+    def test_review_box_has_maxlength(self):
+        self.assertContains(self.client.get(reverse("book", args=[self.book.pk])), 'maxlength="3000"')
+
+    def test_review_box_has_character_counter(self):
+        # the empty <p> that site.js fills with "123 / 3,000", linked to the box for screen readers
+        page = self.client.get(reverse("book", args=[self.book.pk]))
+        self.assertContains(page, 'aria-describedby="review-count"')
+        self.assertContains(page, 'id="review-count" data-count-for="review"')

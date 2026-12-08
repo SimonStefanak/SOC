@@ -7,6 +7,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.http import JsonResponse
@@ -16,7 +17,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
-from .forms import AccountForm, AvatarForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm
+from .forms import (
+    AccountForm, AvatarForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm, clean_review,
+)
 from .models import Book, Genre, Profile, UserBook
 
 
@@ -108,7 +111,10 @@ def quick_update(request, book_id):
         fields += ["favorite", "liked_at"]   # UserBook.save() keeps liked_at in step
 
     if "review_text" in request.POST:
-        entry.review_text = request.POST["review_text"].strip()
+        try:
+            entry.review_text = clean_review(request.POST["review_text"])   # same 3000-character limit
+        except ValidationError as error:
+            return JsonResponse({"ok": False, "errors": error.messages}, status=400)
         fields.append("review_text")
 
     if fields:
