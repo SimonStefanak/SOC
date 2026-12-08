@@ -249,8 +249,8 @@ body { text-rendering: optimizeLegibility; }
 /* calendar list: rows brighten a touch on hover */
 .diary__row { transition: background-color var(--ease); }
 .diary__row:hover { background: rgb(255 255 255 / 0.025); }
-.diary__review { transition: color var(--ease), transform var(--dur-2) var(--ease-spring); }
-.diary__review:hover { transform: scale(1.15); }
+.diary__excerpt { transition: color var(--ease); }
+.diary__excerpt:hover { color: var(--white); }
 
 /* =========================================================
    Book page controls
@@ -371,7 +371,7 @@ body { text-rendering: optimizeLegibility; }
 
 /* gold star displays: reviews, finished-shelf cards */
 .review .stars,
-.diary__row .stars,
+.diary__rating,
 .tbr-card__stars { filter: drop-shadow(0 0 3px rgb(var(--glow-rgb) / 0.45)); }
 
 /* gold text: "Currently reading", card ratings */

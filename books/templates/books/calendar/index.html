@@ -6,16 +6,16 @@
 <section class="diary-page">
   <!-- header band: page title -->
   <div class="diary-head">
-    <div class="container diary-head__inner">
+    <div class="diary__inner diary-head__inner">
       <h1 class="shelf-title">Calendar</h1>
     </div>
   </div>
 
   <div class="diary">
-    <div class="container">
+    <div class="diary__inner">
       {% if reading or groups %}
       <div class="diary__head" aria-hidden="true">
-        <span>Day</span><span>Book</span><span>Read in</span><span>Rating</span><span>Like</span><span>Review</span>
+        <span>Day</span><span>Book</span>
       </div>
 
       {% if reading %}

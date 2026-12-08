@@ -220,3 +220,88 @@
 ## 4 Dec 2026 · Search heading back on the left
 *Prompt:* Keep the "Search" text on the left side.
 - The "Search" heading is left-aligned again; only the search bar (field + button) stays centred. The 24px gap under the heading stays.
+
+## 8 Dec 2026 · 404 and 500 error pages
+*Prompt:* Add the 404 and 500 error pages from the mockup files.
+- New books/templates/404.html: uses the normal site layout (nav, footer, phone tab bar) with "Go to home" and "Search books" buttons.
+- New books/templates/500.html: a standalone page with only the logo, because Django renders it with no context. It uses no url tags or user data, so it can't crash itself.
+- Added the error-page styles to style.css, plus phone rules: a smaller title, and no tab-bar padding on the 500 page.
+- Two new tests check that the 404 page is used and that the 500 page renders. All 9 tests pass. You only see these pages when DEBUG is off.
+
+## 8 Dec 2026 · DEBUG switched off locally
+*Prompt:* Set DJANGO_DEBUG to off.
+- .env now has DJANGO_DEBUG=False. It also has DJANGO_SECURE_SSL_REDIRECT=False, because with debug off the site would otherwise redirect to https, which runserver can't serve.
+- With debug off, runserver no longer serves CSS, JS or images, so start it with `python manage.py runserver --insecure` to keep the styling.
+- The custom 404 and 500 pages now show instead of Django's yellow debug page.
+
+## 8 Dec 2026 · Diary list upgraded to the new mockup
+*Prompt:* Upgrade the diary (Calendar page list) to the new diary_1 mockup.
+- Rows are now: day | cover | book | your review (up to 3 lines) | dates | rating. Clicking the review opens the book's reviews.
+- Rating is now compact: one gold star with your number (e.g. 3.5) and a heart if liked. It replaces the 5-star row, the separate heart column and the review icon. The hearts line up in one column.
+- A row with no rating and no heart lets its dates run to the right edge. A row with no review gives the title the review's space.
+- The column headings are just "Day" and "Book". The list and its heading share a wider 1240px column. Rows above a month heading no longer draw a double line.
+- Phone: the review is hidden; the row stacks title, dates, then star + number + heart.
+- I kept the page title as "Calendar" and left out the List/Calendar switch, since the month-grid view no longer exists. Checked in headless Chrome at 1440px and 390px; all 9 tests pass.
+
+## 8 Dec 2026 · Grey review bubbles
+*Prompt:* Make my review grey once it's saved, and make all review bubbles grey (book page mockup).
+- Other readers' reviews are now grey (slate) bubbles with light text: the name in white, the date muted, the stars still gold.
+- Your saved review shows as the same grey bubble. Clicking into it brings back the light edit box. If you change the text without saving, it stays light so you can see it isn't saved yet.
+- A new "New review" link next to "Save review" (shown once you have a review) empties the box. Saving then replaces your old review, since there's one review per book.
+- Once a review is saved, the "Your rating comes from the stars above" hint is left out, as in the mockup.
+- Homepage "Currently reading" card: the review box turns grey when you click away (it autosaves).
+- Colour themes: the bubbles use the page-background text colours, so they stay readable. Checked with screenshots, both as the reviewer and as another reader; all 9 tests pass.
+
+## 8 Dec 2026 · Book description full width
+*Prompt:* Make the book description go all the way to the edge of the page.
+- Removed the 720px width limit on the book description, so on desktop it now runs to the right edge of the page column (where the reviews end).
+- The "More" / fade behaviour works the same; the wider text means fewer lines, so it gets cut less often. Phone is unchanged. Checked with a screenshot at 1440px.
+
+## 8 Dec 2026 · Currently-reading review box on the right
+*Prompt:* Move the review and rating part of the currently-reading card so it aligns right.
+- On the homepage card, the review box + rating row are now pushed to the card's right edge. The free space opens up between the book text and the review, instead of sitting empty at the right.
+- Checked at 1440px. On narrow laptop widths (~900px) there is no free space, so nothing moves. There, "Mark as finished" / "Book page" wrap onto two lines, which was already the case before. Phone is unchanged (the review box is hidden there).
+
+## 8 Dec 2026 · Review labels and stars right-aligned on the homepage card
+*Prompt:* On the currently-reading card, align "Your review", "Your rating" and the stars + heart to the right.
+- The "Your review" and "Your rating" labels, the star row with the heart, and the "Saved" note now line up with the review box's right edge.
+- On this card the heart no longer rises above the star row (it would have covered the right-aligned "Your rating" label). The card is a few px taller because of it.
+- Checked with a screenshot at 1440px. Phone is unchanged (the review box is hidden there).
+
+## 8 Dec 2026 · Undo: review labels and stars back on the left
+*Prompt:* Go back (undo the right-aligned labels and stars).
+- "Your review", "Your rating", the stars + heart and the "Saved" note are back on the left of the review column. The heart again rises slightly above the star row.
+- The review box itself stays pushed to the right edge of the card (the change before that one is kept).
+
+## 8 Dec 2026 · Currently-reading card: content centred
+*Prompt:* Undo the earlier change too, and centre the whole card.
+- The review box is no longer pushed to the card's right edge (that change is undone).
+- The cover, the book text and the review box now sit together in the middle of the "Currently reading" card, with equal empty space on the left and right.
+- Checked with a screenshot at 1440px. Phone is unchanged (that layout always fills the card).
+
+## 8 Dec 2026 · Currently-reading card hugs its content
+*Prompt:* Make the card hug its content.
+- The "Currently reading" card is now only as wide as its cover, text and review box, and sits centred on the page.
+- The text column keeps its 312px, so "Mark as finished" / "Book page" stay on one line. The review box has a set 401px width, so the card knows how wide it is. On narrower screens the review box is what shrinks.
+- Phone keeps the full-width card. Checked with screenshots at 1440px, 900px and phone width.
+
+## 8 Dec 2026 · Currently-reading card: columns line up
+*Prompt:* Align the review/rating section better with the left section so it doesn't look broken.
+- All three parts of the card now share the cover's top and bottom edges. The title and "Your review" start level with the cover's top. The buttons and the stars + heart rest on its bottom edge.
+- The review text box grows to fill the height in between (at least 72px).
+- The "✓ Saved" note now appears at the right end of the star row instead of under it, so it doesn't push the stars up.
+- The new title/button spacing is desktop-only; phone is unchanged. Checked with screenshots at 1440px (with and without "Saved" showing) and at phone width.
+
+## 8 Dec 2026 · New layout for the Want / Finished / Liked lists
+*Prompt:* Use the new "To read" mockup for all the lists.
+- Header: the title on the left, the book count on the right, a thin rule under both.
+- Filters: one row of three dropdowns on the right, between two rules, with no dark panel and no visible labels. The labels are still there for screen readers. The date dropdown now reads "Date added" / "Date finished" / "Date liked" when no date filter is set.
+- Cards: a full-width gold button along the bottom. Books on "Want" get "Start reading", books you're reading get "Mark as finished". Finished books have no button and keep their stars. On Liked, each card gets the button that fits its shelf.
+- New start_book view (/book/<id>/start/): shelf -> Reading, start date -> today. It (and "Mark as finished") returns to the list you clicked on, filters included. It only redirects to addresses on this site.
+- 4 new tests (button shown, start reading works and returns, other-site redirect ignored, needs POST). All 13 pass. Checked with screenshots of all three lists at 1440px and phone width.
+
+## 8 Dec 2026 · "Reset filters" link on the lists
+*Prompt:* Add a link or button to reset the filters.
+- Want / Finished / Liked: a "Reset filters" link now sits just left of the dropdowns. It appears only when a date or genre filter or a non-default sort is set, and goes back to the plain list.
+- Phone: the link sits on its own line under the dropdowns, on the right.
+- The view passes a new "customised" flag for this. 2 new tests (no link on the plain list; link shown with a filter or with a sort); all 15 pass. Checked with screenshots at 1440px and phone width.

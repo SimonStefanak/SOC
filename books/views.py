@@ -48,16 +48,37 @@ def home(request):
     return render(request, "books/home/index.html", context)
 
 
+def _back(request, default):
+    """Where a card button sends you afterwards: the page it was pressed on
+    (a "next" field, only if it's on this site), otherwise `default`."""
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(target)
+    return redirect(default)
+
+
 @login_required
 @require_POST
 def finish_book(request, book_id):
-    """'Mark as finished' on the homepage: shelf -> Finished, finish date -> today."""
+    """'Mark as finished' (homepage card, Liked list): shelf -> Finished, finish date -> today."""
     entry = get_object_or_404(UserBook, user=request.user, book_id=book_id)
     entry.status = UserBook.Status.READ
     entry.date_finished = entry.date_finished or timezone.localdate()
     entry.save()
     messages.success(request, f"Finished “{entry.book.title}”. Nice one!")
-    return redirect("home")
+    return _back(request, "home")
+
+
+@login_required
+@require_POST
+def start_book(request, book_id):
+    """'Start reading' on the Want and Liked lists: shelf -> Reading, start date -> today."""
+    entry = get_object_or_404(UserBook, user=request.user, book_id=book_id)
+    entry.status = UserBook.Status.READING
+    entry.date_started = entry.date_started or timezone.localdate()
+    entry.save()
+    messages.success(request, f"Started “{entry.book.title}”. Enjoy!")
+    return _back(request, "home")
 
 
 @login_required
@@ -200,6 +221,8 @@ def _shelf_page(request, key):
         "entries": entries,
         "total": on_shelf.count(),
         "filtered": bool(days or genre),
+        # anything to reset? (a filter, or a sort other than the default)
+        "customised": bool(days or genre or sort != shelf["sorts"][0][0]),
         "date_ranges": DATE_RANGES,
         "genres": genres,
         "selected": {"added": days, "genre": genre, "sort": sort},

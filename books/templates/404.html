@@ -1,0 +1,18 @@
+{% extends "books/base.html" %}
+{# Django shows this for any missing page or missing book when DEBUG is off. #}
+
+{% block title %}Page not found · BookLog{% endblock %}
+
+{% block content %}
+<section class="error-page">
+  <div class="error">
+    <p class="error__kicker">Error 404</p>
+    <h1 class="error__title">Page not found</h1>
+    <p class="error__text">This page doesn&rsquo;t exist. The link may be broken, or the book is no longer in the catalog.</p>
+    <div class="error__actions">
+      <a class="btn-gold" href="{% url 'home' %}">Go to home</a>
+      <a class="btn-ghost" href="{% url 'search' %}">Search books</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

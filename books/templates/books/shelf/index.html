@@ -14,12 +14,15 @@
     </div>
 
     {% if total %}
-    <!-- A GET form, so the chosen filters stay in the URL. site.js submits it on change. -->
+    <!-- A GET form, so the chosen filters stay in the URL. site.js submits it on change.
+         The labels are for screen readers; on screen each dropdown names itself
+         ("Date added", "All genres", "Sort by ..."). -->
     <form class="filters" action="{{ request.path }}" method="get">
+      {% if customised %}<a class="filters__reset" href="{{ request.path }}">Reset filters</a>{% endif %}
       <div class="filters__group">
-        <label class="filters__label" for="f-added">{{ shelf.date_label }}</label>
+        <label class="filters__label sr-only" for="f-added">{{ shelf.date_label }}</label>
         <select class="filters__select" id="f-added" name="added">
-          <option value="">Any time</option>
+          <option value="">{{ shelf.date_label }}</option>
           {% for value, label in date_ranges %}
           <option value="{{ value }}"{% if selected.added == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -27,7 +30,7 @@
       </div>
 
       <div class="filters__group">
-        <label class="filters__label" for="f-genre">Genre</label>
+        <label class="filters__label sr-only" for="f-genre">Genre</label>
         <select class="filters__select" id="f-genre" name="genre">
           <option value="">All genres</option>
           {% for genre in genres %}
@@ -37,7 +40,7 @@
       </div>
 
       <div class="filters__group filters__group--wide">
-        <label class="filters__label" for="f-sort">Sort by</label>
+        <label class="filters__label sr-only" for="f-sort">Sort by</label>
         <select class="filters__select" id="f-sort" name="sort">
           {% for value, label, ordering in shelf.sorts %}
           <option value="{{ value }}"{% if selected.sort == value %} selected{% endif %}>{{ label }}</option>
@@ -71,6 +74,18 @@
               <p class="tbr-card__added">{{ shelf.card_label }} {{ entry.added_at|date:"j M Y" }}</p>
             {% endif %}
           </a>
+          {# the next step for this book: Want -> Start reading, Reading -> Mark as finished #}
+          {% if entry.status == "to_read" %}
+          <form class="tbr-card__action" method="post" action="{% url 'start_book' entry.book.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn-gold">Start reading</button>
+          </form>
+          {% elif entry.status == "reading" %}
+          <form class="tbr-card__action" method="post" action="{% url 'finish_book' entry.book.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn-gold">Mark as finished</button>
+          </form>
+          {% endif %}
         </article>
       </li>
       {% endfor %}

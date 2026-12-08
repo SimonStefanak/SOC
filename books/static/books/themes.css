@@ -125,8 +125,16 @@ html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-
   --cal-line: color-mix(in srgb, var(--t-ink) 25%, transparent);
   color: var(--text);   /* text that just inherits must follow the new colour too */
 }
+/* review bubbles (and your saved review) are page-coloured too, so they use the ink colours */
+html[data-theme] .review,
+html[data-theme] .review-form textarea.is-saved:not(:focus) {
+  --text: var(--t-ink);
+  --text-strong: var(--t-ink-strong);
+  --text-muted: var(--t-ink-muted);
+  color: var(--text);
+}
 /* ...but panels inside those areas keep the panel colours */
-html[data-theme] :is(.current, .filters, .tbr-card, .theme-card) {
+html[data-theme] :is(.current, .tbr-card, .theme-card) {
   --text: var(--t-text);
   --text-strong: var(--t-text-strong);
   --text-muted: var(--t-text-muted);

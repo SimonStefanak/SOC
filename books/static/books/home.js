@@ -125,7 +125,10 @@
     clearTimeout(typingTimer);
     typingTimer = setTimeout(saveReview, 900);
   });
-  review.addEventListener("blur", function () { saveReview(); });
+  review.addEventListener("blur", function () {
+    saveReview();
+    review.classList.toggle("is-saved", review.value.trim() !== "");   // grey bubble once it's saved
+  });
   // leaving the page (e.g. "Mark as finished" or "Book page") with unsaved typing
   window.addEventListener("pagehide", function () { saveReview(true); });
 })();

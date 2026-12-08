@@ -432,9 +432,9 @@ main { flex: 1; display: flex; flex-direction: column; }
   font-size: var(--fs-sm);
 }
 
+/* runs to the right edge of the page column */
 .book__desc {
   margin: 24px 0 0;
-  max-width: 720px;
   font-family: var(--font-serif);
   font-size: var(--fs-desc);
   line-height: 28px;
@@ -527,7 +527,27 @@ main { flex: 1; display: flex; flex-direction: column; }
   resize: vertical;
 }
 .review-form textarea::placeholder { color: var(--hint); opacity: 1; }
+/* a saved review is a grey bubble like the other reviews; clicking in brings back the light edit box */
+.review-form textarea.is-saved:not(:focus) { background: var(--slate); color: var(--text-strong); resize: none; }
+.review-form textarea.is-saved:not(:focus):hover { background: color-mix(in srgb, var(--slate) 92%, white); }
 .review-form__hint { margin: 10px 0; font-size: var(--fs-sm); line-height: 16px; }
+
+/* "Save review" on the left, "New review" on the right (once a review is saved, the hint above them is left out) */
+.review-form__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.review-form textarea + .review-form__actions { margin-top: 10px; }
+.review-form__new {
+  margin-right: 13px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-ctl);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.review-form__new:hover { color: var(--gold); }
 
 .btn-gold {
   align-self: flex-start;
@@ -546,9 +566,11 @@ main { flex: 1; display: flex; flex-direction: column; }
 .btn-gold:hover { filter: brightness(1.06); }
 
 .review-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.review { padding: 20px 20px 23px; background: var(--mist); border-radius: var(--radius-xl); color: var(--black); font-size: var(--fs-body); line-height: 18px; }
+/* grey bubbles on the coal band, light text */
+.review { padding: 20px 20px 23px; background: var(--slate); border-radius: var(--radius-xl); color: var(--text); font-size: var(--fs-body); line-height: 18px; }
 .review__head { display: flex; align-items: baseline; justify-content: space-between; }
-.review__name { font-size: var(--fs-md); font-weight: 700; }
+.review__name { font-size: var(--fs-md); font-weight: 700; color: var(--text-strong); }
+.review__date { color: var(--text-muted); }
 .review .stars { margin: 9px 0 12px; color: var(--gold); }
 .review p { margin: 0; }
 
@@ -605,25 +627,39 @@ main { flex: 1; display: flex; flex-direction: column; }
    ========================================================= */
 .home-hero { background: var(--bg-hero); padding: 56px 0; }
 
+/* the card hugs its content (cover, text, review) and sits in the middle of the page */
 .current {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;   /* text and review columns share the cover's top and bottom edges */
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   gap: 28px;
   padding: 28px;
   background: var(--coal);
   border-radius: 20px;
 }
-.current__cover { --cover-w: 140px; }
-/* the text column is centred against the cover; the review column starts at the top */
-.current__body { flex: 0 1 312px; min-width: 0; align-self: center; }
+.current__cover { --cover-w: 140px; align-self: flex-start; }
+/* title at the cover's top edge, buttons on its bottom edge.
+   Fixed width so the buttons stay on one line; the review box is the part that shrinks. */
+.current__body { flex: 0 0 312px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+@media (min-width: 761px) {
+  .current__body .current__actions { margin-top: 0; }
+  /* pull the title's cap height up to the cover's top edge */
+  .current__body .current__title { margin-top: -5px; }
+}
 
-/* review box + rating, the same components as the book page */
-.current__review { flex: 0 1 401px; min-width: 0; padding-top: 3px; }
-.current__review textarea { height: 102px; }
+/* review box + rating, the same components as the book page.
+   "Your review" starts at the cover's top edge, the stars end at its bottom edge,
+   and the text box takes whatever height is left. */
+/* the width tells the hugging card how wide the review box wants to be (a textarea alone asks for very little) */
+.current__review { position: relative; flex: 0 1 401px; width: 401px; min-width: 0; }
+.current__review textarea { flex: 1 1 auto; height: auto; min-height: 72px; }
 .current__review .shelf__field--rating { margin-top: 9px; gap: 7px; }
 .current__review .like { color: var(--heart); margin-bottom: 0; }
-/* Django addition: the "Saved" note under the stars */
-.current__review .shelf__msg { margin-top: 4px; }
+/* Django addition: the "Saved" note sits at the right end of the star row,
+   so it takes no height and the stars can rest on the cover's bottom edge */
+.current__review .shelf__msg { position: absolute; right: 0; bottom: 8px; margin: 0; }
 
 .eyebrow {
   margin: 0;
@@ -734,23 +770,41 @@ main { flex: 1; display: flex; flex-direction: column; }
    ========================================================= */
 .shelf-page { flex: 1; background: var(--bg-hero); padding: 40px 0 64px; }
 
-.shelf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+/* title on the left, count on the right, a rule under both */
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--text-muted);
+}
 .shelf-title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 44px; color: var(--text); }
 .shelf-count { margin: 0; font-size: var(--fs-body); line-height: 18px; color: var(--text-muted); }
 
-/* a GET form, so the chosen filters stay in the URL */
+/* a GET form, so the chosen filters stay in the URL.
+   One row of dropdowns on the right, between two rules. */
 .filters {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-3);
-  width: max-content;
-  max-width: 100%;
-  margin-top: var(--space-5);
-  padding: var(--space-3);
-  background: var(--coal);
-  border-radius: var(--radius-xl);
+  padding: 18px 0;
+  border-bottom: 1px solid var(--text-muted);
 }
 .filters__group { display: flex; flex-direction: column; gap: var(--space-1); width: 170px; }
+/* shown only while a filter or sort is set; sits just left of the dropdowns */
+.filters__reset {
+  align-self: center;
+  margin-right: var(--space-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--ease);
+}
+.filters__reset:hover { color: var(--gold); }
 .filters__group--wide { width: 200px; }
 .filters__label { font-size: var(--fs-xs); font-weight: 700; line-height: 15px; color: var(--text); }
 
@@ -792,7 +846,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   background: var(--coal);
   border-radius: var(--radius-xl);
 }
-.tbr-card__link { display: block; color: inherit; }
+.tbr-card__link { display: block; flex: 1; color: inherit; }   /* fills the card, so every button sits at the bottom */
 .tbr-card__link:hover .tbr-card__title { text-decoration: underline; }
 .tbr-card__cover { --cover-w: 100%; }
 .tbr-card__title {
@@ -815,6 +869,9 @@ main { flex: 1; display: flex; flex-direction: column; }
 .filters__submit { align-self: flex-end; height: 44px; }
 .js .filters__submit { display: none; }
 .shelf-page .shelf-empty { margin-top: var(--space-5); }
+/* the gold button across the bottom of a card: "Start reading" / "Mark as finished" */
+.tbr-card__action { margin-top: 10px; }
+.tbr-card__action .btn-gold { width: 100%; justify-content: center; }
 
 /* =========================================================
    Homepage: Django additions (empty states, inline form)
@@ -980,13 +1037,15 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .diary-head { padding: 30px 0 24px; }
 .diary-head__inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 
-/* the list: a full-width coal band, rows aligned to the page column */
+/* the list: a full-width coal band; the header and the rows share a 1240px column */
 .diary { flex: 1; padding: 16px 0 13px; background: var(--coal); }
+.diary__inner { width: min(100% - 2 * var(--gutter), 1240px); margin-inline: auto; }
 
+/* day | cover | book | review excerpt | dates | rating + heart */
 .diary__head,
 .diary__row {
   display: grid;
-  grid-template-columns: 72px 56px minmax(0, 1fr) 216px 136px 57px 53px;
+  grid-template-columns: 92px 56px 141px minmax(0, 1fr) 239px 92px;
   align-items: center;
 }
 .diary__head {
@@ -1000,7 +1059,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 }
 .diary__head span:nth-child(2) { grid-column: span 2; }
 /* "Day" sits over the day numbers, so it shares their centering */
-.diary__head span:first-child { padding-right: 17px; text-align: center; }
+.diary__head span:first-child { text-align: center; }
 
 /* group heading with a rule running to the right of it */
 .diary__group {
@@ -1020,37 +1079,53 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .diary__head + .diary__group { margin-top: 16px; }
 .diary__group--now { color: var(--gold); }
 
-.diary__row { height: 85px; border-bottom: 1px solid var(--rule); }
-.diary__row--last { border-bottom: 0; }
+/* 85 tall unless a review excerpt makes the row taller */
+.diary__row { min-height: 85px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+/* the last row, and any row a month heading follows, drop their own line:
+   the heading already draws one */
+.diary__row:last-child,
+.diary__row:has(+ .diary__group) { border-bottom: 0; }
 
-.diary__day { margin: 0; padding-right: 17px; text-align: center; line-height: 1.1; }
+.diary__day { margin: 0; text-align: center; line-height: 1.1; }
 .diary__day strong { display: block; font-size: var(--fs-xl); font-weight: 700; color: var(--text-strong); }
 .diary__day span { font-size: var(--fs-xs); text-transform: uppercase; color: var(--text-muted); }
 
 /* in the diary the placeholder is a solid block, not the dashed outline */
 .diary__cover { --cover-w: 40px; border-width: 1px; border-color: var(--steel); border-radius: 2px; background: var(--neutral); }
 
-.diary__book { min-width: 0; }
+/* the book keeps a narrow column next to a review; without one it takes the review's space too */
+.diary__book { min-width: 0; padding-right: var(--space-4); }
+.diary__row:not(:has(.diary__excerpt)) .diary__book { grid-column: 3 / 5; }
 .diary__title { display: block; font-size: var(--fs-body); font-weight: 700; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .diary__title:hover { text-decoration: underline; }
 .diary__author { margin: 4px 0 0; font-size: var(--fs-md); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.diary__dates { margin: 0; font-size: var(--fs-md); color: var(--text-muted); }
+/* your review, cut to three lines so a long one cannot stretch the row */
+.diary__excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-ctl);
+  line-height: 20px;
+  color: var(--text-strong);
+}
+.diary__excerpt:hover { text-decoration: underline; }
+
+.diary__dates { grid-column: 5; margin: 0; padding-right: 27px; font-size: var(--fs-md); text-align: right; color: var(--text-muted); }
+/* a row with no rating or heart lets its date text run on to the right edge */
+.diary__dates--span { grid-column: 5 / -1; padding-right: 21px; }
 .diary__dates--now { color: var(--gold); }
 
-/* same star component, but with air around each glyph */
-.diary__row .stars {
-  --size: 18px;
-  color: var(--gold);
-  --star-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3.5 -3.5 31 31'%3E%3Cpath d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --star-fill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3.5 -3.5 31 31'%3E%3Cpath d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-/* the two icons line up under the centre of their column headings */
-.diary__like { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; color: var(--gold); }
-.diary__like svg { width: 16px; height: 16px; fill: currentColor; }
-.diary__review { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 18px; color: var(--text); }
-.diary__review:hover { color: var(--text-strong); }
-.diary__review svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* compact rating: one star and your number, then the heart */
+.diary__rating { grid-column: 6; display: flex; align-items: center; gap: 11px; margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--gold); }
+/* fixed width, so the hearts line up whether the number is "4" or "3.5" */
+.diary__score { display: inline-flex; align-items: center; gap: 6px; min-width: 47px; }
+.diary__score svg { width: 14px; height: 14px; fill: currentColor; }
+.diary__like { display: inline-grid; place-items: center; width: 17px; height: 16px; }
+.diary__like svg { width: 100%; height: 100%; fill: currentColor; overflow: visible; }
+
 .diary__empty { margin: 16px 0; color: var(--text-muted); }
 
 /* =========================================================
@@ -1208,6 +1283,39 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .btn-danger:hover { background: var(--danger); color: var(--white); }
 
 /* =========================================================
+   Error pages (404, 500)
+   Measured from the Figma frames "404 - Page not found" and "500 - Server error".
+   ========================================================= */
+
+/* the block is centred in the band; the text inside stays left-aligned */
+.error-page { flex: 1; display: grid; place-items: center; background: var(--bg-hero); padding: 48px 0; }
+.error { width: min(440px, 100% - 2 * var(--gutter)); }
+
+/* same look as the homepage .eyebrow, in the muted colour */
+.error__kicker {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.error__title {
+  margin: 13px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-strong);
+}
+.error__text { margin: 15px 0 0; font-size: var(--fs-body); line-height: 24px; color: var(--text); }
+.error__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: 23px; }
+
+/* the 500 page keeps only the logo: see the comment in templates/500.html */
+.nav--bare { grid-template-columns: auto; }
+
+/* =========================================================
    Phone tab bar + phone-only affordances
    Hidden above the phone breakpoint; the rules that show them are below.
    ========================================================= */
@@ -1237,6 +1345,12 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 
   /* ---- top bar keeps only the logo and the avatar; the links live in the tab bar ---- */
   body { padding-bottom: calc(69px + env(safe-area-inset-bottom, 0px)); }
+  /* the 500 page has no tab bar, so it needs no room for one */
+  body.no-tabbar { padding-bottom: 0; }
+
+  /* ---- error pages (no phone mockup yet) ---- */
+  .error-page { padding: 40px 0; }
+  .error__title { font-size: var(--fs-hero); }
   .nav { grid-template-columns: auto 1fr auto; padding: 0 22px 0 var(--gutter); }
   .nav__links,
   .nav__icon { display: none; }
@@ -1331,6 +1445,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .current {
     display: grid;
     grid-template-columns: 88px minmax(0, 1fr);
+    width: auto;   /* full width on the phone */
     gap: 0 16px;
     padding: 16px;
     border-radius: var(--radius-xl);
@@ -1367,37 +1482,35 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .diary__head { display: none; }
   .diary__head + .diary__group,
   .diary__group { margin-top: 20px; }
-  /* day | cover | everything else stacked in the third column */
+  .diary__inner { width: auto; padding: 0 var(--gutter); }
+  /* day | cover | three stacked lines: book, dates, rating */
   .diary__row {
     grid-template-columns: 52px 53px minmax(0, 1fr);
     grid-template-rows: auto auto auto;
     column-gap: 0;
     align-items: start;
-    align-content: start;
-    height: auto;
+    align-content: start;   /* the spanning cover must not stretch the text rows */
+    min-height: 0;
     padding: 14px 0;
   }
-  .diary__day { grid-row: 1 / -1; padding-right: 0; text-align: left; }
+  .diary__day { grid-row: 1 / -1; text-align: left; }
   .diary__day strong { font-size: var(--fs-byline); }
   .diary__cover { grid-row: 1 / -1; }
-  .diary__none { display: none; }
-  .diary__book { grid-column: 3; grid-row: 1; }
+  .diary__excerpt { display: none; }    /* no room for it at this width */
+  .diary__book,
+  .diary__row:not(:has(.diary__excerpt)) .diary__book { grid-column: 3; grid-row: 1; padding-right: 0; }
   .diary__title { line-height: 19px; }
   .diary__author { margin-top: 2px; line-height: 16px; }
-  .diary__dates { grid-column: 3; grid-row: 2; margin-top: 2px; line-height: 16px; }
-  /* the heart and review icon sit on the same line as the stars */
-  .diary__row .stars { grid-column: 3; grid-row: 3; --size: 16px; margin-top: 6px; }
-  .diary__like { grid-column: 3; grid-row: 3; justify-self: start; margin: 6px 0 0 84px; }
-  .diary__review { grid-column: 3; grid-row: 3; justify-self: start; margin: 7px 0 0 108px; }
-  /* rows without stars: the icons move to the start of the line */
-  .diary__row:not(:has(.stars)) .diary__like { margin-left: 0; }
-  .diary__row:not(:has(.stars)) .diary__review { margin-left: 24px; }
-  .diary__row:not(:has(.stars)):not(:has(.diary__like)) .diary__review { margin-left: 0; }
+  .diary__dates,
+  .diary__dates--span { grid-column: 3; grid-row: 2; margin-top: 2px; padding-right: 0; text-align: left; line-height: 16px; }
+  .diary__rating { grid-column: 3; grid-row: 3; margin-top: 6px; }
 
   /* ---- shelf pages (Want, Finished, Liked) ---- */
   .shelf-page { padding: 24px 0 26px; }
   .shelf-title { font-size: 34px; line-height: 1.15; }
-  .filters { width: 100%; gap: var(--space-2); margin-top: 20px; }
+  .filters { gap: var(--space-2); padding: 14px 0; }
+  /* the dropdowns take the full width here, so the link gets its own line under them */
+  .filters__reset { order: 1; flex-basis: 100%; margin: 2px 0 0; text-align: right; }
   .filters__group,
   .filters__group--wide { width: auto; flex: 1 1 150px; }
   .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }

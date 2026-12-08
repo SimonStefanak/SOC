@@ -35,7 +35,7 @@
             data-quick-url="{% url 'quick_update' current.book.pk %}" data-rating="{{ current.rating|rating_num }}">
         {% csrf_token %}
         <label for="home-review">Your review</label>
-        <textarea id="home-review" name="review_text" placeholder="What did you think?">{{ current.review_text|default_if_none:'' }}</textarea>
+        <textarea id="home-review" name="review_text" placeholder="What did you think?"{% if current.review_text %} class="is-saved"{% endif %}>{{ current.review_text|default_if_none:'' }}</textarea>
 
         <div class="shelf__field shelf__field--rating">
           <span class="shelf__label" id="home-rating-label">Your rating</span>

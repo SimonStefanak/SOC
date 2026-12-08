@@ -81,3 +81,65 @@ class ProfileTests(TestCase):
         response = self.client.post(reverse("edit_profile"), {"form": "delete", "password": "s3cret-pass-123"})
         self.assertRedirects(response, reverse("home"))
         self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+
+class ErrorPageTests(TestCase):
+    def test_404_uses_custom_page(self):
+        response = self.client.get("/no-such-page/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, "Page not found", status_code=404)
+        self.assertContains(response, reverse("search"), status_code=404)
+
+    def test_500_renders_with_empty_context(self):
+        # Django's server_error view renders 500.html with an empty context.
+        from django.test import RequestFactory
+        from django.views.defaults import server_error
+
+        response = server_error(RequestFactory().get("/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Something went wrong", response.content)
+
+
+class ShelfButtonTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.entry = UserBook.objects.create(user=self.user, book=self.book, status=UserBook.Status.TO_READ)
+
+    def test_want_card_has_start_reading(self):
+        response = self.client.get(reverse("to_be_read"))
+        self.assertContains(response, reverse("start_book", args=[self.book.pk]))
+
+    def test_start_reading_moves_book_and_returns_to_list(self):
+        back = reverse("to_be_read") + "?sort=title"
+        response = self.client.post(reverse("start_book", args=[self.book.pk]), {"next": back})
+        self.assertRedirects(response, back, fetch_redirect_response=False)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.status, UserBook.Status.READING)
+        self.assertEqual(self.entry.date_started, timezone.localdate())
+
+    def test_next_to_another_site_is_ignored(self):
+        response = self.client.post(reverse("start_book", args=[self.book.pk]), {"next": "https://evil.example/"})
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+
+    def test_start_reading_needs_post(self):
+        self.assertEqual(self.client.get(reverse("start_book", args=[self.book.pk])).status_code, 405)
+
+
+class ResetFiltersTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        UserBook.objects.create(user=self.user, book=Book.objects.create(title="Dune", author="F"),
+                                status=UserBook.Status.TO_READ)
+
+    def test_no_reset_link_on_plain_list(self):
+        self.assertNotContains(self.client.get(reverse("to_be_read")), "Reset filters")
+
+    def test_reset_link_with_filter_or_sort(self):
+        url = reverse("to_be_read")
+        for query in ("?added=7", "?sort=title"):
+            response = self.client.get(url + query)
+            self.assertContains(response, f'<a class="filters__reset" href="{url}">Reset filters</a>', html=True)

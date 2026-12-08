@@ -170,4 +170,24 @@
     pop(likeBtn);
     save();
   });
+
+  /* ---------- review: grey bubble while it matches what's saved ---------- */
+
+  var review = document.getElementById("review");
+  var savedReview = review.value;
+  var newReviewBtn = form.querySelector("[data-review-new]");
+
+  // an unsaved edit goes back to the light box, so you can see it still needs saving
+  review.addEventListener("input", function () {
+    review.classList.toggle("is-saved", savedReview.trim() !== "" && review.value === savedReview);
+  });
+
+  // "New review" empties the box; saving then replaces the old review
+  if (newReviewBtn) {
+    newReviewBtn.addEventListener("click", function () {
+      review.value = "";
+      review.classList.remove("is-saved");
+      review.focus();
+    });
+  }
 })();
