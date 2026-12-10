@@ -310,9 +310,10 @@ main { flex: 1; display: flex; flex-direction: column; }
   cursor: pointer;
 }
 .shelf__status svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; }
-/* the plus and the tick are single lines, so they get a heavier stroke than the book's outline */
-.shelf__status button[data-status="to_read"] svg,
+/* the tick is a single line, so it gets a heavier stroke than the book's outline;
+   the "add to list" icon has three lines close together, so it stays a little lighter */
 .shelf__status button[data-status="read"] svg { stroke-width: 5; }
+.shelf__status button[data-status="to_read"] svg { stroke-width: 3.2; }
 .shelf__status button:hover { color: var(--text-strong); }
 .shelf__status button[aria-pressed="true"],
 .shelf__status button[aria-pressed="true"]:hover { color: var(--gold); }

@@ -19,7 +19,8 @@
            All three icons share one rule: the same 24px box and the same thick rounded stroke. -->
       <div class="shelf__status" role="group" aria-label="Shelf">
         <button type="button" data-status="to_read" data-label="Want" aria-label="Want" aria-pressed="{% if entry.status == 'to_read' %}true{% else %}false{% endif %}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          {# "add to list": three list lines, the top one short to make room for a plus #}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h7M3 12h18M3 19.5h18M18 2v5M15.5 4.5h5"/></svg>
         </button>
         <button type="button" data-status="reading" data-label="Reading" aria-label="Reading" aria-pressed="{% if entry.status == 'reading' %}true{% else %}false{% endif %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.4 5.2 8.2 4.5 5.6 4.5H3v13.6h2.6c2.6 0 4.8.7 6.4 2.1 1.6-1.4 3.8-2.1 6.4-2.1H21V4.5h-2.6c-2.6 0-4.8.7-6.4 2.1z"/><path d="M12 6.6v13.4"/></svg>

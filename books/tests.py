@@ -1,7 +1,12 @@
+import gzip
+import json
 import os
 from datetime import date
+from decimal import Decimal
+from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -270,3 +275,73 @@ class ReviewLimitTests(TestCase):
         page = self.client.get(reverse("book", args=[self.book.pk]))
         self.assertContains(page, 'aria-describedby="review-count"')
         self.assertContains(page, 'id="review-count" data-count-for="review"')
+
+
+class BookGraphImportTests(TestCase):
+    """import_book_graph on three tiny .json.gz files: shelves must stay on their books."""
+
+    def write(self, folder, name, rows):
+        with gzip.open(os.path.join(folder, f"goodreads_{name}.json.gz"), "wt", encoding="utf-8") as f:
+            for row in rows:
+                f.write(json.dumps(row) + "\n")
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        # on a shelf and in the new data -> updated in place
+        self.matched = Book.objects.create(title="Old title", author="Old", goodreads_id=1, goodreads_work_id=100)
+        # on a shelf but not in the new data -> kept
+        self.gone = Book.objects.create(title="Gone", author="X", goodreads_id=2, goodreads_work_id=200)
+        # not on any shelf and not in the new data -> deleted
+        self.unused = Book.objects.create(title="Unused", author="Y", goodreads_id=3, goodreads_work_id=300)
+        for book in (self.matched, self.gone):
+            UserBook.objects.create(user=self.user, book=book, status=UserBook.Status.READ, review_text="Loved it")
+        self.write(self.dir, "book_works", [
+            {"work_id": "100", "best_book_id": "11", "ratings_count": "2000", "ratings_sum": "8000",
+             "original_publication_year": "1990", "media_type": "book"},
+            {"work_id": "400", "best_book_id": "44", "ratings_count": "1500", "ratings_sum": "6150",
+             "original_publication_year": "2010", "media_type": "book"},
+            {"work_id": "500", "best_book_id": "55", "ratings_count": "10", "ratings_sum": "40",
+             "original_publication_year": "2011", "media_type": "book"},  # too few ratings
+        ])
+        shelves = [{"name": "fantasy", "count": "50"}, {"name": "to-read", "count": "900"}, {"name": "ya", "count": "20"}]
+        self.write(self.dir, "books", [
+            {"book_id": "11", "title": "New Title", "authors": [{"author_id": "7", "role": ""}],
+             "description": "Line one\nLine two", "isbn": "0439023483", "isbn13": "",
+             "image_url": "https://images.gr-assets.com/books/123m/11.jpg", "popular_shelves": shelves},
+            {"book_id": "44", "title": "Second Book (The Saga, #2)",
+             "authors": [{"author_id": "9", "role": "Illustrator"}, {"author_id": "8", "role": ""}],
+             "description": "", "isbn": "", "isbn13": "",
+             "image_url": "https://s.gr-assets.com/assets/nophoto/book/111x148.png", "popular_shelves": []},
+            {"book_id": "55", "title": "Obscure", "authors": [], "popular_shelves": []},
+            # another edition of work 400, with a real cover -> used for "Second Book"
+            {"book_id": "46", "work_id": "400", "ratings_count": "5", "title": "Second Book",
+             "image_url": "https://images.gr-assets.com/books/999m/46.jpg", "popular_shelves": []},
+        ])
+        self.write(self.dir, "book_authors", [
+            {"author_id": "7", "name": "Ann Author"}, {"author_id": "8", "name": "Ben Writer"},
+            {"author_id": "9", "name": "Ivy Illustrator"},
+        ])
+
+    def test_import_keeps_shelves_and_adds_books(self):
+        call_command("import_book_graph", dir=self.dir, stdout=StringIO())
+
+        self.matched.refresh_from_db()  # same row, new data
+        self.assertEqual((self.matched.title, self.matched.author, self.matched.goodreads_id), ("New Title", "Ann Author", 11))
+        self.assertEqual(self.matched.goodreads_avg_rating, Decimal("4.00"))
+        self.assertEqual(self.matched.isbn13, "9780439023481")
+        self.assertEqual(self.matched.small_image_url, "https://images.gr-assets.com/books/123s/11.jpg")
+        self.assertEqual(list(self.matched.genres.values_list("name", flat=True)), ["Fantasy", "Young Adult"])
+        self.assertEqual(UserBook.objects.get(book=self.matched).review_text, "Loved it")
+
+        self.assertTrue(Book.objects.filter(pk=self.gone.pk).exists())       # shelved: kept
+        self.assertFalse(Book.objects.filter(pk=self.unused.pk).exists())    # unused: deleted
+        self.assertFalse(Book.objects.filter(title="Obscure").exists())      # under 1000 ratings
+
+        second = Book.objects.get(goodreads_work_id=400)
+        self.assertEqual((second.title, second.author), ("Second Book", "Ben Writer"))  # not the illustrator
+        self.assertEqual((second.series.name, second.series_position), ("The Saga", "2"))
+        # its own edition only had the "no photo" placeholder, so another edition's cover is used
+        self.assertEqual(second.image_url, "https://images.gr-assets.com/books/999m/46.jpg")
+        self.assertEqual(UserBook.objects.count(), 2)

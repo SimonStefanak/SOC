@@ -416,3 +416,87 @@ Deleting a database row does not delete the file it points to, so this is handle
 - **"See all"** is now shown whenever there are finished books, because on smaller screens some of the six are hidden and the full list is on the Finished page.
 - **Profile header on phones:** it is now one centred column: picture (96px), name, the two numbers, then the Edit button (moved last with `order: 1`). Before, the Edit button floated at the far right and the stats sat on their own left-aligned line. Desktop is unchanged.
 - Files: `home/index.html`, `profile/index.html`, `style.css`, `motion.css`.
+
+## 8 Dec 2026 · New "Want" icon on the book page
+*Prompt:* replace the plus (add to Want list) with a "list with a plus" icon.
+- Under the cover on the book page, the **Want** button now shows a list-with-plus icon instead of a plain plus: three list lines, the top one short, with a small plus to its right. It reads as "add to a list".
+- It is a single SVG `<path>` (`M3 5.5h9 M3 12h18 M3 18.5h18` for the lines, `M18 2.5v6 M15 5.5h6` for the plus), drawn with the same rounded stroke as the book and tick icons next to it, so the gold "active" colour and hover still work with no extra code.
+- The lines are close together, so this icon uses a lighter stroke (3.2) than the tick (5); otherwise the three lines would merge into a block.
+- Files: `book/index.html`, `style.css`.
+
+## 8 Dec 2026 · Want icon: plus no longer touches the lines
+*Prompt:* change the icon so the plus isn't touching the other lines.
+- The round line ends add half the stroke width to every line, so the plus's bottom end was almost touching the middle line.
+- The fix spreads the three lines further apart (y = 4.5 / 12 / 19.5), makes the plus smaller (arms 2.5 instead of 3), moves it up to the top line, and shortens the top line to 7 units. There is now a clear gap around the plus.
+- New path: `M3 4.5h7 M3 12h18 M3 19.5h18 M18 2v5 M15.5 4.5h5`.
+- File: `book/index.html`.
+
+## 10 Dec 2026 · Looking at a new dataset (UCSD Goodreads Book Graph)
+*Prompt:* would it be hard to switch to the dataset in Downloads/new dataset?
+- The files are the **UCSD Goodreads Book Graph** (Wan & McAuley, 2018): books (2.1 GB gzipped, about 2.36 million editions), works (1.52 million), authors and series, one JSON object per line.
+- **Same era as goodbooks-10k:** it was collected in 2017, so it adds many more books but no newer ones.
+- **How many books by popularity** (counted from the works file): about 88,000 have 1,000 ratings or more, 23,000 have 5,000 or more, and 12,000 have 10,000 or more.
+- **What carries over:**
+  - It uses the same Goodreads ids and cover links (images.gr-assets.com) as the current data.
+  - Its `popular_shelves` are the same kind of user tags the current genre list (`GENRES`) already maps, so that list can be reused.
+  - Descriptions are included, so `import_descriptions` would no longer be needed.
+- **What has to be new:**
+  - The books file holds editions, so the import has to keep one edition per work (the work's `best_book_id`).
+  - Author names come from a separate file, joined on `author_id`.
+  - Ratings come from the works file (all editions added together).
+  - The 2 GB file has to be read as a stream, line by line, never loaded into memory.
+- **Existing shelves and reviews** can be moved across by matching on `work_id`, which goodbooks-10k also has.
+- **Licence:** the dataset is for academic, non-commercial use and must be cited, which is fine for SOC. Credit it on the Data sources page.
+- Nothing was changed yet. The next step is to decide the size cut-off and whether to keep the current shelves.
+
+## 10 Dec 2026 · Switched the catalogue to the UCSD Goodreads Book Graph
+*Prompt:* switch to the new dataset: keep books with 1,000+ ratings (about 88,000) and move the existing shelves to the matching new books.
+
+### Result
+- The catalogue grew from **10,000 to 87,917 books** (plus 14,230 series and 256,922 book-genre links).
+- All 20 books on shelves were found in the new data. Every shelf entry, rating, heart and review stayed attached (23 entries, 5 reviews).
+- Search is still quick: about 0.2 s for "dune", "tolkien" or "harry potter" over all 88,000 books.
+- The footer now credits the dataset: *UCSD Goodreads Book Graph (Wan & McAuley, 2018)*. The licence asks for this citation, and use is academic and non-commercial.
+
+### How the import works (`python manage.py import_book_graph --dir <folder>`)
+- **Works vs editions:** Goodreads stores a book in two layers. A *work* is the book itself ("Dune"). An *edition* is one printing of it (the 1990 paperback, the German translation...). The dataset has 1.5 million works and 2.36 million editions.
+- **Step 1, works file:**
+  - Keeps the works with at least `--min-ratings` ratings (default 1,000), which is 88,219 works.
+  - Remembers each work's *best edition* (`best_book_id`, the one Goodreads shows by default).
+  - Remembers the work's totals across all editions, used for the "catalog rating" and "545k catalog ratings".
+- **Step 2, books file (2 GB compressed):**
+  - The file is read **line by line** and never loaded whole.
+  - To stay fast, a regular expression first pulls the edition id out of the raw text. Only the ~88,000 wanted lines are parsed as JSON; the other 2.27 million are skipped.
+  - From each wanted edition it keeps: title, main author (the first author without a role like "Illustrator"), description, ISBN, language, cover and the readers' shelves.
+- **Cover fallback:**
+  - About a third of the best editions only have Goodreads' "no photo" picture.
+  - While reading, the import also remembers, for every wanted work, the most-rated *other* edition that has a real cover, and uses it when needed.
+  - This cut books without a cover from 32,453 to 10,839. Among books with 10,000+ ratings, it went from 3,834 to 251.
+- **Step 3, authors file:** looks up the names of the needed `author_id`s.
+- **Step 4, database:** all in one transaction, so if anything fails nothing is changed.
+  - A book already in the database *and* in the new data is **updated in place**. It keeps its id, so `UserBook` rows (shelves, ratings, reviews) stay attached and old links like `/book/123/` keep working.
+  - A book on somebody's shelf but not in the new data would be kept as it is. (There were none.)
+  - Every other old book is deleted, and the new books are added.
+- **Genres:** the same 32-genre list as before (`GENRES` in `import_books.py`). It is now worked out from each book's `popular_shelves` (shelf names readers gave it, like "fantasy" or "ya"). Synonyms add up, and the top 3 are kept.
+- **Series:** as before, parsed from the title: "Dune Messiah (Dune Chronicles, #2)" becomes series "Dune Chronicles", position 2.
+- **Descriptions:**
+  - Sentences glued together ("Mars.Now") are split with the same fix the old import used.
+  - A line break after the end of a sentence becomes a paragraph gap.
+  - Other line breaks, like poem lines, stay single.
+
+### How the old books were matched: the new `goodreads_work_id` field
+- `Book` got a new field, `goodreads_work_id` (migration `0010_book_work_id`). Both datasets know a book's work id, so it is the reliable way to say "this old row is that new book". The edition ids can differ between the two datasets.
+- The old books didn't store it, so the import first fills it in from goodbooks-10k's `data/books.csv`.
+- A new `source` value, `book_graph`, marks books from this dataset.
+
+### Problems met on the way
+- **"too many SQL variables":** SQLite refuses a query with more than about 32,000 values in an `IN (...)` list. Matching books by 88,000 work ids is therefore done in Python, and long id lists are sent in batches of 900.
+- **Very slow second run:**
+  - Django's `bulk_update` writes one huge `CASE WHEN id=1 THEN ... WHEN id=2 ...` per 500 rows, and SQLite crawled through it when all 88,000 books were updates. It took over 10 minutes and was stopped.
+  - It was replaced by one plain `UPDATE ... WHERE id = ?` per book, sent together with `executemany`. A full run now takes about 2.5 minutes.
+
+### Safety
+- Before the switch, the database was copied to `data/db-backup-before-book-graph.sqlite3`. To go back, stop the server and copy it over `db.sqlite3`.
+- Running the import again is safe: books are matched by work id and updated, not duplicated.
+- New test: `BookGraphImportTests` runs the import on three tiny `.json.gz` files. It checks that a shelved book keeps its id and review, an unused old book is deleted, a book under the ratings limit is skipped, the main author is not the illustrator, the series is parsed, and the cover fallback works. 27 tests pass.
+- Files: `books/management/commands/import_book_graph.py` (new), `books/models.py`, migration `0010`, `base.html` (footer), `books/tests.py`.

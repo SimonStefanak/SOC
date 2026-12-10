@@ -37,6 +37,7 @@ class Book(models.Model):
     class Source(models.TextChoices):
         GOODBOOKS = "goodbooks", "goodbooks-10k"
         OPENLIBRARY = "openlibrary", "Open Library"
+        BOOK_GRAPH = "book_graph", "UCSD Goodreads Book Graph"
 
     title = models.CharField(max_length=500)
     author = models.CharField(max_length=255)
@@ -48,6 +49,9 @@ class Book(models.Model):
     isbn = models.CharField(max_length=10, unique=True, null=True, blank=True)
     isbn13 = models.CharField(max_length=13, unique=True, null=True, blank=True)
     goodreads_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
+    # Goodreads "work" = the book itself, shared by all its editions (hardback, paperback,
+    # translations...). Both datasets have it, so it is how a book is matched between them.
+    goodreads_work_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
     openlibrary_key = models.CharField(max_length=50, unique=True, null=True, blank=True)
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.GOODBOOKS)
     image_url = models.URLField(max_length=500, blank=True)
