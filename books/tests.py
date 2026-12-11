@@ -573,7 +573,7 @@ class ReadingStatsTests(TestCase):
         stats = self.stats()
         self.assertEqual(stats["tiles"]["books"], 3)
         self.assertEqual(stats["tiles"]["pages"], 500)
-        self.assertEqual(stats["tiles"]["want"], 1)
+        self.assertEqual(stats["tiles"]["avg_pages"], 250)   # 300 and 200; the book with no count is left out
         self.assertEqual(stats["tiles"]["avg_rating"], Decimal("12.5") / 3)
         self.assertEqual(stats["tiles"]["avg_days"], 7)        # 10 and 4 days
         jan, feb, mar = stats["columns"][:3]
@@ -599,6 +599,8 @@ class ReadingStatsTests(TestCase):
         self.assertContains(response, 'value="pages" class="chart__pages-radio"')
         self.assertContains(response, "1 finished book has no page count yet")
         self.assertNotContains(response, "Reading now")
+        self.assertNotContains(response, "Want to read")
+        self.assertContains(response, "250<small>pages</small>")
         self.assertContains(self.client.get(reverse("profile") + "?range=all"), 'value="all" checked')
 
     def test_empty_profile(self):

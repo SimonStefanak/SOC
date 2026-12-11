@@ -68,12 +68,17 @@
     <ul class="tiles">
       <li class="tile"><strong>{{ stats.tiles.books|thousands }}</strong><span>Books finished</span></li>
       <li class="tile"><strong>{{ stats.tiles.pages|thousands }}</strong><span>Pages read</span></li>
-      <li class="tile"><strong>{{ stats.tiles.want|thousands }}</strong><span>Want to read</span></li>
       <li class="tile">
         {% if stats.tiles.avg_rating is not None %}
         <strong>{{ stats.tiles.avg_rating|floatformat:"1u" }}<svg aria-hidden="true"><use href="#i-star"/></svg></strong>
         {% else %}<strong>–</strong>{% endif %}
         <span>Average rating</span>
+      </li>
+      <li class="tile">
+        {% if stats.tiles.avg_pages is not None %}
+        <strong>{{ stats.tiles.avg_pages|thousands }}<small>pages</small></strong>
+        {% else %}<strong>–</strong>{% endif %}
+        <span>Average book length</span>
       </li>
       <li class="tile">
         {% if stats.tiles.avg_days is not None %}

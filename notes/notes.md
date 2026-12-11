@@ -729,3 +729,52 @@ Deleting a database row does not delete the file it points to, so this is handle
 
 ### Checks
 - Screenshots: home, book page, Want, calendar, search, edit profile, profile; plus Lavender. CSS only; 52 tests still pass.
+
+## 11 Dec 2026 · Dividers in the card colour everywhere; new stats tile order
+*Prompt:* make every divider on every page the card colour; on the profile stats, put Average rating in the centre, and replace "Want to read" with an average page count per book.
+
+### Dividers
+- Every line that separates parts of a page now uses the card colour (`--slate`), like the cards, tiles and panels:
+  - Want / Finished / Liked: the line under the title and the line under the filters (were light grey `--text-muted`).
+  - Diary and calendar: the line after each month heading and the line between rows (were `--rule`).
+  - Edit profile: the line above "Delete account".
+  - The section dividers added before (profile, book page, homepage, search, diary) already were.
+- **Not changed:** the lines that belong to the nav, the phone tab bar and the footer (they sit on their own colours), and the outlines of buttons and chips (they are borders, not dividers).
+
+### Stats tiles
+- New order: **Books finished · Pages read · Average rating · Average book length · Average per book**, so Average rating is the middle tile.
+- **"Want to read" is gone.** In its place is **Average book length** (for example "428 pages"): the average page count of the finished books that have one. Books with no page count are left out, so they don't drag the average down. It shows "–" until at least one book has a page count.
+- Tests updated: the average is checked (300 and 200 pages → 250; the book with no count is ignored), and "Want to read" must no longer appear. 52 tests pass.
+
+## 11 Dec 2026 · Black header
+*Prompt:* make the header black.
+- The top bar (logo, links, search, avatar) is now black (`--bg-nav: var(--black)`), the same as the footer, so the dark page sits between a black top and bottom.
+- The gold ring around your avatar on the profile page uses `--bg-nav` for its gap, so it follows automatically.
+- **Colour themes keep their own coloured header:** `themes.css` sets `--bg-nav` back to the theme's panel colour, because a black bar would clash with Lavender, Steel or Graphite.
+- The phone tab bar at the bottom is unchanged (dark grey); it's a separate element.
+
+## 11 Dec 2026 · Header in the card grey (trying it instead of black)
+*Prompt:* try the header in the lighter grey used on all the elements.
+- The header is now slate (`#202628`, `--bg-nav: var(--slate)`): the same colour as the cards, tiles, panels, switches and dividers. It reads as one more "element" on the dark page instead of a separate black bar.
+- Switching between the two looks is one line in `style.css` (`--bg-nav`): `var(--black)` for the black header, `var(--slate)` for this one.
+- Themes are unchanged (they keep their own header colour). The phone tab bar is still the darker grey.
+
+## 11 Dec 2026 · Header back to the page colour, with a divider underneath
+*Prompt:* go back to the original header colour and give it a bottom stroke like all the other dividers.
+- The header is the page colour again (`--bg-nav: var(--coal)`, as it was before the black and grey tries).
+- Because the header and the page are now the same colour, a **2px line in the card colour** (`--slate`) runs along its bottom edge, the same colour and thickness as the section dividers on the profile, book page and homepage. It spans the full width, since the header does.
+- The header is `box-sizing: border-box`, so the line sits inside its 64px (56px on phones) height and nothing below moves.
+- Themes keep their own header colour; the line follows each theme's card colour.
+
+## 11 Dec 2026 · Header divider: only as wide as the page, gone on scroll
+*Prompt:* limit the header's bottom line to the width of the other elements, and make it disappear when you scroll down.
+- The line under the header is no longer a full-width border. It is now a `.nav::after` strip, 2px tall in the card colour (`--slate`), centred, with width `min(100% - 2 × gutter, content width)`. That is exactly the logo-to-avatar width and matches the section dividers below.
+- It is absolutely positioned, so it adds no height and doesn't affect the header's grid.
+- Scrolling: `site.js` already adds `.is-scrolled` to the header once the page moves more than 4px. `.nav.is-scrolled::after { opacity: 0 }` fades the line out, and the header's shadow takes over as the edge. Scroll back to the top and the line fades back in.
+- Checked at 1440px and 500px wide. Checked in the browser that opacity goes from 1 to 0 after scrolling. Themes get their own card colour automatically.
+
+## 11 Dec 2026 · Profile "Recently finished": 3 books wide on phones
+*Prompt:* on the phone, make the profile's finished row 3 books wide like the lists.
+- Before, the row dropped to 2 books below 480px. Now it stays at **3 on every phone width**. The rule that switched it to 2 columns was removed, and the row still shows only the first three, with "See all" for the rest.
+- The cards use the same compact style as the Want/Finished lists on phones: 6px padding, a smaller title (14px) and smaller author and rating text (11px). The gap between cards is 8px, the same as the lists. The CSS rules are shared through `:is(.shelf-grid, .profile-grid)`, so both always look alike.
+- Checked at 500px and in a 380px frame. All three covers fit, and the titles cut off cleanly with "…".

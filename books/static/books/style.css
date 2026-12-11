@@ -33,7 +33,7 @@
   --cal-line:  #343b3e;   /* grid lines */
 
   /* roles */
-  --bg-nav:     var(--coal);
+  --bg-nav:     var(--coal);    /* header: the page colour, set off by a divider along its bottom */
   --bg-hero:    var(--coal);    /* top band of a page: dark, like the rest (see the profile page) */
   --bg-reviews: var(--coal);
   --bg-footer:  var(--black);
@@ -131,6 +131,22 @@ main { flex: 1; display: flex; flex-direction: column; }
   background: var(--bg-nav);
   color: var(--text);
 }
+/* divider along the bottom, like every other one: the card colour, and only as wide as
+   the page column. It fades out once the page scrolls under the header (.is-scrolled,
+   set in site.js), where the shadow takes over. */
+.nav::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(100% - 2 * var(--gutter), var(--content-w));
+  height: 2px;
+  translate: -50% 0;
+  background: var(--slate);
+  pointer-events: none;
+  transition: opacity var(--dur-3, 0.25s) ease;
+}
+.nav.is-scrolled::after { opacity: 0; }
 
 .nav__logo { justify-self: start; display: flex; align-items: center; gap: 9px; color: var(--text-strong); }
 .nav__logo img { display: block; height: 34px; width: auto; }
@@ -805,7 +821,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   justify-content: space-between;
   gap: var(--space-4);
   padding-bottom: 2px;
-  border-bottom: 1px solid var(--text-muted);
+  border-bottom: 1px solid var(--slate);   /* dividers are the card colour */
 }
 .shelf-title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 44px; color: var(--text); }
 .shelf-count { margin: 0; font-size: var(--fs-body); line-height: 18px; color: var(--text-muted); }
@@ -818,7 +834,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   justify-content: flex-end;
   gap: var(--space-3);
   padding: 18px 0;
-  border-bottom: 1px solid var(--text-muted);
+  border-bottom: 1px solid var(--slate);
 }
 .filters__group { display: flex; flex-direction: column; gap: var(--space-1); width: 170px; }
 /* shown only while a filter or sort is set; sits just left of the dropdowns */
@@ -1106,12 +1122,12 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.diary__group::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.diary__group::after { content: ""; flex: 1; height: 1px; background: var(--slate); }
 .diary__head + .diary__group { margin-top: 16px; }
 .diary__group--now { color: var(--gold); }
 
 /* 85 tall unless a review excerpt makes the row taller */
-.diary__row { min-height: 85px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.diary__row { min-height: 85px; padding: 12px 0; border-bottom: 1px solid var(--slate); }
 /* the last row, and any row a month heading follows, drop their own line:
    the heading already draws one */
 .diary__row:last-child,
@@ -1223,7 +1239,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .profile-shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: 15px; }
 .profile-shelf__head .section__title { margin: 0; }
 .profile-shelf__head .link { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
-/* always ONE row: as many cards as fit (6 on a wide screen, down to 2 on a phone);
+/* always ONE row: as many cards as fit (6 on a wide screen, 3 on a phone, like the lists);
    the column count changes with the screen width and the cards that would start a
    second row are hidden ("See all" leads to the full list) */
 .profile-grid {
@@ -1238,7 +1254,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 @media (max-width: 1099px) { .profile-grid { --cols: 5; } .profile-grid > li:nth-child(n + 6) { display: none; } }
 @media (max-width: 899px)  { .profile-grid { --cols: 4; } .profile-grid > li:nth-child(n + 5) { display: none; } }
 @media (max-width: 760px)  { .profile-grid { --cols: 3; } .profile-grid > li:nth-child(n + 4) { display: none; } }
-@media (max-width: 479px)  { .profile-grid { --cols: 2; } .profile-grid > li:nth-child(n + 3) { display: none; } }
 /* the To-read card with your rating instead of a date; the band is coal, so the cards are slate */
 .tbr-card__rating {
   display: flex;
@@ -1332,7 +1347,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   width: min(457px, 100%);
   margin-top: 40px;
   padding-top: 24px;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--slate);
 }
 .danger__title { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 20px; color: var(--danger); }
 .danger__text { margin: 6px 0 14px; font-size: var(--fs-md); line-height: 19px; color: var(--text-muted); }
@@ -1818,13 +1833,13 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .filters__reset { order: 1; flex-basis: 100%; margin: 2px 0 0; text-align: right; }
   .filters__group,
   .filters__group--wide { width: auto; flex: 1 1 150px; }
-  /* three smaller cards per row: tighter padding, smaller text and a compact button */
+  /* three smaller cards per row: tighter padding, smaller text and a compact button
+     (the profile's "Recently finished" row uses the same small cards) */
   .shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
-  .shelf-grid .tbr-card { padding: 6px; border-radius: var(--radius-lg); }
-  .shelf-grid .tbr-card__cover { border-radius: 4px; }
-  .shelf-grid .tbr-card__title { margin-top: 7px; font-size: var(--fs-sm); line-height: 16px; }
-  .shelf-grid .tbr-card__author,
-  .shelf-grid .tbr-card__added { font-size: 11px; line-height: 14px; }
+  :is(.shelf-grid, .profile-grid) .tbr-card { padding: 6px; border-radius: var(--radius-lg); }
+  :is(.shelf-grid, .profile-grid) .tbr-card__cover { border-radius: 4px; }
+  :is(.shelf-grid, .profile-grid) .tbr-card__title { margin-top: 7px; font-size: var(--fs-sm); line-height: 16px; }
+  :is(.shelf-grid, .profile-grid) :is(.tbr-card__author, .tbr-card__added, .tbr-card__rating) { font-size: 11px; line-height: 14px; }
   .shelf-grid .tbr-card__stars { --size: 12px; }
   .shelf-grid .tbr-card__action { margin-top: 6px; }
   .shelf-grid .tbr-card__action .btn-gold { height: auto; min-height: 32px; padding: 6px 4px; border-radius: var(--radius-sm); font-size: var(--fs-xs); line-height: 1.2; text-align: center; }
@@ -1847,7 +1862,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .profile-stats strong { font-size: var(--fs-section); }
   .profile-stats span { font-size: var(--fs-md); color: var(--text-muted); }
   .profile-shelf { padding: 24px 0 32px; }
-  .profile-grid { gap: 12px; }
+  .profile-grid { gap: 8px; }
 
   /* ---- reading stats (no phone mockup yet) ---- */
   .stats { padding-bottom: 28px; }

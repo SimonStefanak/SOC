@@ -32,7 +32,7 @@ def reading_stats(user, scope):
         finished = finished.filter(date_finished__year=today.year)
     rows = list(finished.values("rating", "pages", "date_started", "date_finished"))
 
-    # ---- the five tiles ----
+    # ---- the five tiles: books, pages, average rating (centre), average pages, average days ----
     ratings = [r["rating"] for r in rows if r["rating"]]
     # days from start to finish, counting both days (started and finished on one day = 1 day)
     spans = [
@@ -40,11 +40,13 @@ def reading_stats(user, scope):
         for r in rows
         if r["date_started"] and r["date_finished"] and r["date_finished"] >= r["date_started"]
     ]
+    page_counts = [r["pages"] for r in rows if r["pages"]]
     tiles = {
         "books": len(rows),
-        "pages": sum(r["pages"] or 0 for r in rows),
-        "want": UserBook.objects.filter(user=user, status=UserBook.Status.TO_READ).count(),
+        "pages": sum(page_counts),
         "avg_rating": sum(ratings) / len(ratings) if ratings else None,
+        # only books with a page count: a missing number would drag the average down
+        "avg_pages": round(sum(page_counts) / len(page_counts)) if page_counts else None,
         "avg_days": round(sum(spans) / len(spans)) if spans else None,
     }
 
