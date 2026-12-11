@@ -1433,6 +1433,23 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .doc .report__done h2 { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 20px; color: var(--text-strong); }
 .doc .report__done p { margin: 6px 0 16px; font-size: var(--fs-md); line-height: 20px; color: var(--text); }
 
+/* the whole page sits in one card, centred in the band (like the log-in form) */
+.doc-page--card { display: grid; place-items: center; }
+.doc-page--card > .container { display: grid; justify-items: center; }
+.doc--card {
+  width: min(540px, 100%);
+  padding: 36px 40px 40px;
+  border-radius: 20px;
+  background: var(--coal);
+}
+.doc--card .doc__title { font-size: 36px; }
+/* inside the card the form and the "sent" box fill its width */
+.doc--card .report,
+.doc--card .report__done { width: 100%; }
+/* the card is coal, so the switch and the "sent" box take the slate colour to stay visible */
+.doc--card .seg,
+.doc--card .report__done { background: var(--slate); }
+
 /* =========================================================
    Error pages (404, 500)
    Measured from the Figma frames "404 - Page not found" and "500 - Server error".
@@ -1502,6 +1519,8 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   /* ---- feedback ---- */
   .report,
   .report__done { width: 100%; }
+  .doc--card { padding: 24px 20px 28px; border-radius: var(--radius-xl); }
+  .doc--card .doc__title { font-size: 30px; }
 
   /* ---- text pages ---- */
   .doc-page { padding: 28px 0 40px; }

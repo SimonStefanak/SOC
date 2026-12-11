@@ -657,3 +657,10 @@ Deleting a database row does not delete the file it points to, so this is handle
 
 ### Tests
 - 8 new tests: login required; a report saves with the user and browser; Idea drops the page; line breaks count as one; empty and too-long messages are refused; the daily limit; the footer link prefill (and that another site's address is ignored); reports are deleted with the account. **44 tests pass.**
+
+## 11 Dec 2026 · Feedback page as a centred card
+*Prompt:* make the feedback page a card and centre it.
+- The whole page (title, intro text and form) now sits in one dark card (coal, 20px corners), 540px wide, centred both ways in the slate band, like the log-in form.
+- New classes in `style.css`: `.doc-page--card` centres the card and `.doc--card` is the card itself, so Privacy and Data sources keep their full-width text layout.
+- Inside the card, the form and the "Thanks — that's been sent" box fill the card's width. The Bug / Idea / Other switch and the "sent" box switch to the slate colour so they don't vanish against the coal card.
+- **Phones:** less padding (24 / 20px), 14px corners and a 30px title, so the card fits the 16px page margins.
