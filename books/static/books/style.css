@@ -9,8 +9,8 @@
   /* palette */
   --black:  #000000;
   --white:  #ffffff;
-  --coal:   #171717;   /* nav, reviews section */
-  --slate:  #202628;   /* hero */
+  --coal:   #171717;   /* page background on every page, nav, tab bar */
+  --slate:  #202628;   /* cards, panels, tiles, switches, dividers */
   --mist:   #d7dedf;   /* main text, icons, date field, review cards, book cards */
   --fog:    #b6bbbc;   /* muted text */
   /* the homepage frame uses a slightly cooler grey ramp than the book page */
@@ -23,6 +23,7 @@
   --hint:   #3b4a63;   /* placeholders */
   --neutral: #343b3e;  /* shelf select for any status but "Reading" (not in the mockup) */
   --danger: #e5484d;   /* delete account */
+  --neutral-soft: #262c2e;  /* empty part of a stats bar */
   /* the calendar mockup uses its own grey ramp */
   --cal-text:  #e3e6e8;   /* day numbers, button labels */
   --cal-dim:   #9aa0a6;   /* weekday headings, phone footer text */
@@ -33,7 +34,7 @@
 
   /* roles */
   --bg-nav:     var(--coal);
-  --bg-hero:    var(--slate);
+  --bg-hero:    var(--coal);    /* top band of a page: dark, like the rest (see the profile page) */
   --bg-reviews: var(--coal);
   --bg-footer:  var(--black);
   --text:        var(--mist);
@@ -284,6 +285,28 @@ main { flex: 1; display: flex; flex-direction: column; }
 
 .shelf__field { display: flex; flex-direction: column; gap: 4px; }
 .shelf__field--rating { gap: 6px; margin-top: 1px; }
+/* "Pages in your copy": label and a small number box on one line */
+.shelf__field--pages { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.shelf__pages {
+  width: 84px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mist);
+  color: var(--gold-ink);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+/* no spinner arrows: the box is too small for them and nobody clicks to 350 */
+.shelf__pages::-webkit-inner-spin-button,
+.shelf__pages::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.shelf__pages::placeholder { color: var(--hint); opacity: 1; }
+.shelf__pages:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .shelf__label {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -328,7 +351,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   z-index: 5;
   padding: 4px 9px;
   border-radius: 6px;
-  background: var(--coal);
+  background: var(--slate);
   color: var(--text);
   font-size: var(--fs-xs);
   font-weight: 500;
@@ -641,7 +664,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   align-items: stretch;   /* text and review columns share the cover's top and bottom edges */
   gap: 28px;
   padding: 28px;
-  background: var(--coal);
+  background: var(--slate);
   border-radius: 20px;
 }
 .current__cover { --cover-w: 140px; align-self: flex-start; }
@@ -848,7 +871,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   flex-direction: column;
   height: 100%;
   padding: var(--space-3);
-  background: var(--coal);
+  background: var(--slate);
   border-radius: var(--radius-xl);
 }
 .tbr-card__link { display: block; flex: 1; color: inherit; }   /* fills the card, so every button sits at the bottom */
@@ -1156,9 +1179,10 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .avatar--sm svg { width: 16px; height: 16px; stroke-width: 2; }
 .review__name { display: inline-flex; align-items: center; }
 
-/* ---- profile header band (same max width as "Recently read" below it) ---- */
-.profile-hero { background: var(--bg-hero); padding: 43px 0 68px; }
-.profile-hero__inner { display: flex; align-items: center; gap: 25px; }
+/* ---- profile header (same max width as "Recently finished" below it).
+        The whole profile is one coal band; a rule in the card colour closes off the header. ---- */
+.profile-hero { background: var(--coal); padding: 43px 0 0; }
+.profile-hero__inner { display: flex; align-items: center; gap: 25px; padding-bottom: 42px; border-bottom: 2px solid var(--slate); }
 
 .profile__name {
   margin: 0;
@@ -1179,7 +1203,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   padding: 0 22px;
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--coal);
+  background: var(--slate);
   color: var(--text-strong);
   font: inherit;
   font-size: var(--fs-body);
@@ -1195,7 +1219,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .profile-stats span { font-size: var(--fs-byline); line-height: 1; color: var(--text); }
 
 /* ---- "Recently read" ---- */
-.profile-shelf { flex: 1; background: var(--coal); padding: 45px 0 48px; }
+.profile-shelf { background: var(--coal); padding: 48px 0 80px; }
 .profile-shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: 15px; }
 .profile-shelf__head .section__title { margin: 0; }
 .profile-shelf__head .link { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
@@ -1216,7 +1240,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 @media (max-width: 760px)  { .profile-grid { --cols: 3; } .profile-grid > li:nth-child(n + 4) { display: none; } }
 @media (max-width: 479px)  { .profile-grid { --cols: 2; } .profile-grid > li:nth-child(n + 3) { display: none; } }
 /* the To-read card with your rating instead of a date; the band is coal, so the cards are slate */
-.profile-grid .tbr-card { background: var(--bg-hero); }
 .tbr-card__rating {
   display: flex;
   align-items: center;
@@ -1284,7 +1307,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   padding: 8px;
   border: 2px solid transparent;
   border-radius: var(--radius-xl);
-  background: var(--coal);
+  background: var(--slate);
   color: var(--text);
   cursor: pointer;
 }
@@ -1328,6 +1351,107 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   transition: background-color var(--ease), color var(--ease);
 }
 .btn-danger:hover { background: var(--danger); color: var(--white); }
+
+/* =========================================================
+   Reading stats (profile page)
+   Measured from the Figma frame "Desktop - 3".
+   ========================================================= */
+
+.stats { flex: 1; background: var(--coal); padding: 0 0 48px; }
+/* the dividers share the colour of the cards, tiles and panels they separate */
+.stats .container { border-top: 2px solid var(--slate); }
+
+.stats__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: 25px; }
+.stats__title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 1.1; color: var(--text-strong); }
+
+/* a label sits 43px below the block above it and 13px above its own panel */
+.stats__label {
+  margin: 43px 0 13px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.stats__label > span:not([class]) { margin-left: 6px; font-weight: 400; text-transform: none; }
+
+.panel { padding: 24px; border-radius: var(--radius-xl); background: var(--slate); }
+/* the bar lists carry their own row spacing, so they need less of their own */
+.stats__pair .panel { padding: 13px 25px; }
+.stats__empty { margin: 8px 0; font-size: var(--fs-md); color: var(--text-muted); }
+
+/* ---- the five headline numbers ---- */
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px; margin: 27px 0 0; padding: 0; list-style: none; }
+.tile { padding: 29px 12px 20px; border-radius: var(--radius-xl); background: var(--slate); text-align: center; }
+.tile strong { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: var(--fs-h1); font-weight: 700; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.tile strong svg { width: 16px; height: 16px; fill: var(--text-muted); }
+.tile strong small { font-size: var(--fs-ctl); font-weight: 400; color: var(--text); }
+.tile span { display: block; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text); }
+
+/* ---- per month / per year chart, flipped between books and pages ---- */
+.chart__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin: 43px 0 13px; }
+.chart__head .stats__label { margin: 0; }
+.seg--small > * { height: 30px; padding: 0 12px; font-size: var(--fs-sm); }
+.seg--small { padding: 3px; border-radius: var(--radius-md); }
+/* the radios drive it: Books shows the .chart__books-only parts, Pages the .chart__pages-only ones */
+.chart__pages-only { display: none; }
+.chart:has(.chart__pages-radio:checked) .chart__books-only { display: none; }
+.chart:has(.chart__pages-radio:checked) .chart__pages-only { display: revert; }
+.chart__note { margin: 16px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text-muted); }
+
+/* twelve months, or one column per year for "All time" (--cols is set in the template) */
+.months { display: grid; grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr)); gap: 16px; }
+.months__col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* every column reserves the full plot height, so the bars share one baseline;
+   the 23px above it is headroom for the tallest bar's number */
+.months__plot { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 160px; margin-top: 23px; }
+/* with only a few years a column is wide, so a bar stops at month-bar width */
+.months__bar { position: relative; width: 100%; max-width: 80px; height: var(--p); min-height: 4px; border-radius: 4px 4px 0 0; background: var(--gold); transition: height 0.4s var(--ease-out, ease); }
+.months__n { position: absolute; bottom: 100%; left: -4px; right: -4px; margin-bottom: 11px; font-size: var(--fs-sm); font-weight: 600; line-height: 12px; text-align: center; white-space: nowrap; color: var(--text-strong); }
+.months__bar--zero { border-radius: 2px; background: var(--rule); }
+.months__m { margin-top: 11px; font-size: var(--fs-md); line-height: 12px; color: var(--text-muted); }
+.months__short { display: none; }
+
+/* ---- ratings spread and top genres ---- */
+.stats__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
+
+.bars { margin: 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: 121px minmax(0, 1fr) 51px; align-items: center; min-height: 34px; padding: 3px 0; }
+.bars__track { height: 10px; margin-right: 12px; border-radius: var(--radius-pill); background: var(--neutral-soft); }
+.bars__track > span { display: block; width: var(--p); height: 100%; border-radius: inherit; background: var(--gold); }
+.bars__stars { font-size: var(--fs-md); letter-spacing: 1px; color: var(--text); }
+.bars__name { overflow: hidden; padding-right: 8px; font-size: var(--fs-md); white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
+.bars__n { font-size: var(--fs-md); color: var(--text-strong); }
+
+@media (max-width: 1000px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .stats__pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* =========================================================
+   Band dividers
+   The top band and the one below it used to differ in colour; now every band
+   is dark, so a rule in the card colour marks the change (as on the profile).
+   ========================================================= */
+.book-reviews,
+.home-shelves,
+.search-results,
+.diary { position: relative; }
+.book-reviews::before,
+.home-shelves::before,
+.search-results::before,
+.diary::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(100% - 2 * var(--gutter), var(--rule-w, var(--content-w)));
+  height: 2px;
+  translate: -50% 0;
+  background: var(--slate);
+}
+.diary { --rule-w: 1240px; }
 
 /* =========================================================
    Text pages (data sources, privacy; later about)
@@ -1387,7 +1511,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .field__optional { font-weight: 400; color: var(--text-muted); }
 
 /* segmented control (Bug / Idea / Other), driven by real radios so it works without JS */
-.seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-lg); background: var(--coal); }
+.seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-lg); background: var(--slate); }
 .seg > * {
   position: relative;
   display: inline-flex;
@@ -1429,7 +1553,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .doc .report .char-count.is-full { color: var(--danger); }
 .report__send { margin-top: 20px; }
 
-.report__done { width: min(457px, 100%); margin-top: 30px; padding: 20px; border-radius: var(--radius-lg); background: var(--coal); }
+.report__done { width: min(457px, 100%); margin-top: 30px; padding: 20px; border-radius: var(--radius-lg); background: var(--slate); }
 .doc .report__done h2 { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 20px; color: var(--text-strong); }
 .doc .report__done p { margin: 6px 0 16px; font-size: var(--fs-md); line-height: 20px; color: var(--text); }
 
@@ -1440,15 +1564,15 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   width: min(540px, 100%);
   padding: 36px 40px 40px;
   border-radius: 20px;
-  background: var(--coal);
+  background: var(--slate);
 }
 .doc--card .doc__title { font-size: 36px; }
 /* inside the card the form and the "sent" box fill its width */
 .doc--card .report,
 .doc--card .report__done { width: 100%; }
-/* the card is coal, so the switch and the "sent" box take the slate colour to stay visible */
+/* the card is the lighter colour, so its switch and "sent" box go dark to stay visible */
 .doc--card .seg,
-.doc--card .report__done { background: var(--slate); }
+.doc--card .report__done { background: var(--coal); }
 
 /* =========================================================
    Error pages (404, 500)
@@ -1589,13 +1713,14 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .genres { grid-area: 2 / 2 / 3 / 3; align-self: start; margin: 6px 0 0; }
   .shelf__status { grid-area: 3 / 1 / 4 / 3; margin-top: 18px; }
   .shelf__login { grid-area: 3 / 1 / 4 / 3; margin-top: 20px; }
-  .shelf__field:not(.shelf__field--rating) { grid-area: 4 / 1 / 5 / 3; margin-top: 14px; }
-  .shelf__field--rating { grid-area: 5 / 1 / 6 / 3; margin-top: 13px; }
-  .shelf__msg { grid-area: 6 / 1 / 7 / 3; }
+  .shelf__field:not(.shelf__field--rating, .shelf__field--pages) { grid-area: 4 / 1 / 5 / 3; margin-top: 14px; }
+  .shelf__field--pages { grid-area: 5 / 1 / 6 / 3; margin-top: 12px; }
+  .shelf__field--rating { grid-area: 6 / 1 / 7 / 3; margin-top: 13px; }
+  .shelf__msg { grid-area: 7 / 1 / 8 / 3; }
   .shelf__login { margin-bottom: 18px; }   /* same gap as the "Saved" line leaves when logged in */
-  .rating { grid-area: 7 / 1 / 8 / 3; margin-top: 12px; }
-  .book__desc { grid-area: 8 / 1 / 9 / 3; }
-  .book__more { grid-area: 9 / 1 / 10 / 3; }
+  .rating { grid-area: 8 / 1 / 9 / 3; margin-top: 12px; }
+  .book__desc { grid-area: 9 / 1 / 10 / 3; }
+  .book__more { grid-area: 10 / 1 / 11 / 3; }
 
   .book__title { font-size: 32px; line-height: 1.05; }
   .book__head { display: block; }
@@ -1710,8 +1835,8 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 
   /* ---- profile + edit profile (no phone mockup yet: a sensible default) ---- */
   /* header: one centred column - picture, name, the two numbers, then Edit */
-  .profile-hero { padding: 28px 0 30px; }
-  .profile-hero__inner { flex-direction: column; gap: 14px; text-align: center; }
+  .profile-hero { padding: 28px 0 0; }
+  .profile-hero__inner { flex-direction: column; gap: 14px; padding-bottom: 28px; text-align: center; }
   .avatar--xl { width: 96px; height: 96px; }
   .avatar--xl svg { width: 62px; height: 62px; }
   .profile__name { max-width: 100%; font-size: 36px; line-height: 1.1; }
@@ -1721,8 +1846,29 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .profile-stats li { gap: 4px; }
   .profile-stats strong { font-size: var(--fs-section); }
   .profile-stats span { font-size: var(--fs-md); color: var(--text-muted); }
-  .profile-shelf { padding: 24px 0 28px; }
+  .profile-shelf { padding: 24px 0 32px; }
   .profile-grid { gap: 12px; }
+
+  /* ---- reading stats (no phone mockup yet) ---- */
+  .stats { padding-bottom: 28px; }
+  .stats__head { flex-wrap: wrap; row-gap: var(--space-3); padding-top: 20px; }
+  .stats__title { font-size: 34px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+  .tiles li:last-child { grid-column: 1 / -1; }
+  .tile { padding: 18px 10px 14px; }
+  .tile strong { font-size: var(--fs-section); }
+  .stats__label { margin: 28px 0 10px; }
+  .chart__head { margin: 28px 0 10px; }
+  .panel { padding: 16px; }
+  /* all twelve columns fit the screen: tighter gaps, smaller labels, shorter plot */
+  .panel--chart { padding: 16px 12px; }
+  .months { gap: 3px; }
+  .months__plot { height: 120px; margin-top: 20px; }
+  .months__n,
+  .months__m { font-size: 11px; }
+  .months__m { margin-top: 8px; }
+  .stats__pair .panel { padding: 8px 16px; }
+  .bars li { grid-template-columns: 110px minmax(0, 1fr) 34px; }
 
   .settings { padding: 24px 0 32px; }
   .settings__title { font-size: 34px; }
@@ -1731,4 +1877,10 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   /* ---- log in / create account ---- */
   .auth { min-height: 0; padding: var(--space-6) 0 48px; }
   .auth__title { font-size: var(--fs-hero); }
+}
+
+/* too narrow for "Jan Feb Mar": the chart switches to one-letter months ('24 for years) */
+@media (max-width: 420px) {
+  .months__long { display: none; }
+  .months__short { display: inline; }
 }

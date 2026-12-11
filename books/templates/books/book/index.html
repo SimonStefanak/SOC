@@ -47,6 +47,14 @@
         </div>
       </div>
 
+      <!-- Pages in your own copy (editions differ). Saves on change; feeds "Pages read" on the profile. -->
+      <div class="shelf__field shelf__field--pages">
+        <label class="shelf__label" for="pages">Pages in your copy</label>
+        <input class="shelf__pages" type="number" id="pages" name="pages" form="book-form"
+               value="{{ entry.pages|default_if_none:'' }}" min="1" max="20000" step="1"
+               inputmode="numeric" placeholder="–">
+      </div>
+
       <div class="shelf__field shelf__field--rating">
         <span class="shelf__label" id="rating-label">Your rating</span>
         <div class="shelf__rate">

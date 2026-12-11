@@ -91,6 +91,9 @@ def validate_half_star(value):
         raise ValidationError("Ratings go in half stars (for example 3 or 3.5).")
 
 
+PAGES_MAX = 20000   # longer than any real book; stops typos like 3200000
+
+
 class UserBook(models.Model):
     """One row per (user, book): reading status, dates, rating and review."""
 
@@ -111,6 +114,11 @@ class UserBook(models.Model):
     review_text = models.TextField(null=True, blank=True)
     date_started = models.DateField(null=True, blank=True)
     date_finished = models.DateField(null=True, blank=True)
+    # pages in the reader's own copy (editions differ, so the reader types it in);
+    # the profile's "Pages read" numbers add these up
+    pages = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(PAGES_MAX)],
+    )
     updated_at = models.DateTimeField(auto_now=True)
     added_at = models.DateTimeField(default=timezone.now, editable=False)  # when it first went on a shelf
     liked_at = models.DateTimeField(null=True, blank=True, editable=False)  # when the heart was last turned on

@@ -20,7 +20,7 @@
 <section class="profile-shelf">
   <div class="container">
     <div class="profile-shelf__head">
-      <h2 class="section__title">Recently read</h2>
+      <h2 class="section__title">Recently finished</h2>
       {# always offered: on smaller screens only part of the row fits, the rest is on the Finished page #}
       {% if recent %}<a class="link" href="{% url 'finished' %}">See all</a>{% endif %}
     </div>
@@ -47,6 +47,100 @@
     {% else %}
     <p class="shelf-empty">No finished books yet. Mark a book as finished and it will show up here.</p>
     {% endif %}
+  </div>
+</section>
+
+{% comment %} Reading stats. Every number comes from books/stats.py; the template only prints
+   them and uses the ready-made percentages ("p") as bar sizes. {% endcomment %}
+<section class="stats" aria-labelledby="stats-title">
+  <div class="container">
+
+    <div class="stats__head">
+      <h2 class="stats__title" id="stats-title">Your reading stats</h2>
+      {# a GET form, so the range stays in the address; site.js sends it on change #}
+      <form class="seg seg--radio" method="get" action="#stats-title" aria-label="Range" data-autosubmit>
+        <label><input type="radio" name="range" value="year"{% if stats.scope == "year" %} checked{% endif %}>This year</label>
+        <label><input type="radio" name="range" value="all"{% if stats.scope == "all" %} checked{% endif %}>All time</label>
+        <noscript><button type="submit" class="btn-pill">Show</button></noscript>
+      </form>
+    </div>
+
+    <ul class="tiles">
+      <li class="tile"><strong>{{ stats.tiles.books|thousands }}</strong><span>Books finished</span></li>
+      <li class="tile"><strong>{{ stats.tiles.pages|thousands }}</strong><span>Pages read</span></li>
+      <li class="tile"><strong>{{ stats.tiles.want|thousands }}</strong><span>Want to read</span></li>
+      <li class="tile">
+        {% if stats.tiles.avg_rating is not None %}
+        <strong>{{ stats.tiles.avg_rating|floatformat:"1u" }}<svg aria-hidden="true"><use href="#i-star"/></svg></strong>
+        {% else %}<strong>–</strong>{% endif %}
+        <span>Average rating</span>
+      </li>
+      <li class="tile">
+        {% if stats.tiles.avg_days is not None %}
+        <strong>{{ stats.tiles.avg_days }}<small>day{{ stats.tiles.avg_days|pluralize }}</small></strong>
+        {% else %}<strong>–</strong>{% endif %}
+        <span>Average per book</span>
+      </li>
+    </ul>
+
+    {# Books / Pages switch: plain radios, the chart follows them in CSS (:has), no JavaScript needed #}
+    <div class="chart">
+      <div class="chart__head">
+        <h3 class="stats__label">
+          <span class="chart__books-only">Books finished</span><span class="chart__pages-only">Pages read</span>
+          per {{ stats.per }}{% if stats.scope == "year" %} <span>{{ stats.year }}</span>{% endif %}
+        </h3>
+        <div class="seg seg--radio seg--small" role="radiogroup" aria-label="Show">
+          <label><input type="radio" name="chart" value="books" checked>Books</label>
+          <label><input type="radio" name="chart" value="pages" class="chart__pages-radio">Pages</label>
+        </div>
+      </div>
+      <div class="panel panel--chart">
+        <div class="months" style="--cols: {{ stats.columns|length }}">
+          {% for col in stats.columns %}
+          <div class="months__col">
+            <span class="months__plot">
+              <span class="months__bar chart__books-only{% if not col.books %} months__bar--zero{% endif %}" style="--p: {{ col.books_p }}%"><span class="months__n">{% if col.books %}{{ col.books }}{% endif %}</span></span>
+              <span class="months__bar chart__pages-only{% if not col.pages %} months__bar--zero{% endif %}" style="--p: {{ col.pages_p }}%"><span class="months__n" title="{{ col.pages|thousands }} pages">{% if col.pages %}{{ col.pages_text }}{% endif %}</span></span>
+            </span>
+            <span class="months__m"><span class="months__long">{{ col.label }}</span><span class="months__short" aria-hidden="true">{{ col.short }}</span></span>
+          </div>
+          {% endfor %}
+        </div>
+        {% if stats.missing_pages %}
+        <p class="chart__note chart__pages-only">{{ stats.missing_pages }} finished book{{ stats.missing_pages|pluralize:" has,s have" }} no page count yet. Add it under the dates on the book&rsquo;s page.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="stats__pair">
+      <div>
+        <h3 class="stats__label">Ratings <span>{{ stats.rated }} rated</span></h3>
+        <div class="panel">
+          <ul class="bars">
+            {% for bar in stats.rating_bars %}
+            <li><span class="bars__stars" role="img" aria-label="{{ bar.stars }} star{{ bar.stars|pluralize }}">{{ bar.glyphs }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="stats__label">Top genres</h3>
+        <div class="panel">
+          {% if stats.genre_bars %}
+          <ul class="bars">
+            {% for bar in stats.genre_bars %}
+            <li><span class="bars__name">{{ bar.name }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="stats__empty">Finish a few books and their genres will show up here.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
   </div>
 </section>
 {% endblock %}

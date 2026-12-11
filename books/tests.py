@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Book, Report, UserBook
+from .models import Book, BookGenre, Genre, Report, UserBook
 
 User = get_user_model()
 
@@ -504,3 +504,105 @@ class FeedbackTests(TestCase):
         Report.objects.create(user=self.user, message="hi")
         self.user.delete()
         self.assertEqual(Report.objects.count(), 0)
+
+
+class PagesFieldTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.url = reverse("book", args=[self.book.pk])
+
+    def save(self, **data):
+        return self.client.post(self.url, data, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+
+    def test_pages_box_is_on_the_book_page(self):
+        UserBook.objects.create(user=self.user, book=self.book, status="read", pages=412)
+        self.assertContains(self.client.get(self.url), 'name="pages" form="book-form"\n               value="412"')
+
+    def test_pages_save_in_the_background(self):
+        UserBook.objects.create(user=self.user, book=self.book, status="reading")
+        self.assertEqual(self.save(status="reading", pages="412").json(), {"ok": True, "status": "reading"})
+        self.assertEqual(UserBook.objects.get().pages, 412)
+        # cleared again
+        self.save(status="reading", pages="")
+        self.assertIsNone(UserBook.objects.get().pages)
+
+    def test_pages_alone_puts_the_book_on_want(self):
+        self.save(status="", pages="300")
+        self.assertEqual(UserBook.objects.get().status, "to_read")
+
+    def test_silly_page_counts_are_refused(self):
+        UserBook.objects.create(user=self.user, book=self.book, status="reading")
+        for value, message in [("0", "at least 1"), ("3200000", "more pages than any book"), ("abc", "whole number")]:
+            response = self.save(status="reading", pages=value)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(message, " ".join(response.json()["errors"]))
+        self.assertIsNone(UserBook.objects.get().pages)
+
+
+class ReadingStatsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.year = timezone.localdate().year
+        fantasy = Genre.objects.create(name="Fantasy", slug="fantasy")
+        poetry = Genre.objects.create(name="Poetry", slug="poetry")
+
+        def finished(title, month, pages=None, rating=None, days=None, year=None, genre=None):
+            book = Book.objects.create(title=title, author="A")
+            if genre:
+                BookGenre.objects.create(book=book, genre=genre)
+            end = date(year or self.year, month, 20)
+            UserBook.objects.create(
+                user=self.user, book=book, status="read", pages=pages, rating=rating,
+                date_finished=end, date_started=end - timezone.timedelta(days=days - 1) if days else None,
+            )
+
+        finished("A", 1, pages=300, rating=Decimal("4"), days=10, genre=fantasy)
+        finished("B", 1, pages=200, rating=Decimal("3.5"), days=4, genre=fantasy)
+        finished("C", 3, rating=Decimal("5"), genre=poetry)                 # no page count
+        finished("Old", 5, pages=1000, rating=Decimal("1"), year=self.year - 2)
+        UserBook.objects.create(user=self.user, book=Book.objects.create(title="W", author="A"), status="to_read")
+        UserBook.objects.create(user=self.user, book=Book.objects.create(title="R", author="A"), status="reading")
+
+    def stats(self, query=""):
+        return self.client.get(reverse("profile") + query).context["stats"]
+
+    def test_this_year(self):
+        stats = self.stats()
+        self.assertEqual(stats["tiles"]["books"], 3)
+        self.assertEqual(stats["tiles"]["pages"], 500)
+        self.assertEqual(stats["tiles"]["want"], 1)
+        self.assertEqual(stats["tiles"]["avg_rating"], Decimal("12.5") / 3)
+        self.assertEqual(stats["tiles"]["avg_days"], 7)        # 10 and 4 days
+        jan, feb, mar = stats["columns"][:3]
+        self.assertEqual((jan["books"], jan["pages"], jan["books_p"], jan["pages_p"]), (2, 500, "100.0", "100.0"))
+        self.assertEqual((feb["books"], feb["pages"]), (0, 0))
+        self.assertEqual((mar["books"], mar["pages"], mar["pages_p"]), (1, 0, "0.0"))
+        self.assertEqual(len(stats["columns"]), 12)
+        self.assertEqual(stats["missing_pages"], 1)
+        # 3.5 counts as a 4-star rating
+        self.assertEqual({b["stars"]: b["count"] for b in stats["rating_bars"]}, {5: 1, 4: 2, 3: 0, 2: 0, 1: 0})
+        self.assertEqual([(g["name"], g["count"]) for g in stats["genre_bars"]], [("Fantasy", 2), ("Poetry", 1)])
+
+    def test_all_time_counts_every_year(self):
+        stats = self.stats("?range=all")
+        self.assertEqual((stats["tiles"]["books"], stats["tiles"]["pages"]), (4, 1500))
+        self.assertEqual([c["label"] for c in stats["columns"]], [str(self.year - 2), str(self.year - 1), str(self.year)])
+        self.assertEqual([c["books"] for c in stats["columns"]], [1, 0, 3])
+
+    def test_page_shows_the_numbers_and_switches(self):
+        response = self.client.get(reverse("profile"))
+        self.assertContains(response, "Pages read")
+        self.assertContains(response, "<strong>500</strong>")
+        self.assertContains(response, 'value="pages" class="chart__pages-radio"')
+        self.assertContains(response, "1 finished book has no page count yet")
+        self.assertNotContains(response, "Reading now")
+        self.assertContains(self.client.get(reverse("profile") + "?range=all"), 'value="all" checked')
+
+    def test_empty_profile(self):
+        self.client.force_login(User.objects.create_user("new", "new@example.com", "s3cret-pass-123"))
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.context["stats"]["tiles"]["avg_rating"], None)
+        self.assertContains(response, "Finish a few books and their genres will show up here.")

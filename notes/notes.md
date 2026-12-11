@@ -664,3 +664,68 @@ Deleting a database row does not delete the file it points to, so this is handle
 - New classes in `style.css`: `.doc-page--card` centres the card and `.doc--card` is the card itself, so Privacy and Data sources keep their full-width text layout.
 - Inside the card, the form and the "Thanks — that's been sent" box fill the card's width. The Bug / Idea / Other switch and the "sent" box switch to the slate colour so they don't vanish against the coal card.
 - **Phones:** less padding (24 / 20px), 14px corners and a 30px title, so the card fits the 16px page margins.
+
+## 11 Dec 2026 · New profile page with reading stats, and page counts
+*Prompt:* build the new profile page from the mockup, with three changes: "Pages read" instead of "Reading now", a chart that flips between books and pages, and a box on every book page for the number of pages in your own copy.
+
+### Pages in your copy (book page)
+- **New field `UserBook.pages`** (migration `0012_userbook_pages`). It belongs to the reader's entry, not to the book, because editions differ: a paperback and a hardback of the same book can have very different page counts.
+- A small "Pages in your copy" box under the dates. It saves in the background like the other shelf controls (on change, or with Enter, which no longer submits the review).
+- Allowed: whole numbers from 1 to 20,000. Clear messages for 0, "abc" or a typo like 3,200,000. Clearing the box removes the number.
+- Typing pages on a book that isn't on a shelf puts it on Want, the same as the heart does.
+- On phones the box gets its own row in the book page's grid, between the dates and the rating.
+
+### The profile page
+- The whole page is now one dark band, as in the mockup. A light rule closes off the header, and "Recently read" is now "Recently finished". The header keeps the container width and the centred phone layout from earlier, and "Recently finished" stays one row.
+- **New "Your reading stats" section**, with a This year / All time switch. It's a GET form (`?range=all`), so the choice is in the address; it applies on click, and without JavaScript a "Show" button appears.
+- **Five tiles:** Books finished, **Pages read** (replaces "Reading now"), Want to read, Average rating, and Average per book (days from start to finish, counting both days).
+- **Chart with a Books / Pages switch.**
+  - This year: 12 months. All time: one bar per year (up to the last 12).
+  - The switch is two plain radio buttons; CSS (`:has`) shows the matching bars, heading and note, so it needs no JavaScript and no page reload.
+  - Big page totals are shortened above the bars ("3.6k"); the exact number is in the tooltip.
+  - If some finished books have no page count, a note under the pages chart says how many and where to add it.
+  - On screens under 420px wide the months become single letters (J F M…) so the labels don't run into each other.
+- **Ratings spread** (5 to 1 stars; half stars round up, so 3.5 counts as 4) and **Top genres** (the five most common among the finished books).
+
+### How the numbers are made
+- Everything is computed in Python in the new file `books/stats.py`. The template only prints the numbers and uses the ready-made percentages as bar sizes.
+- Bars are scaled to the biggest bar, so the tallest month is always full height.
+- "This year" counts books with a finish date in the current year. "All time" counts every finished book, but a book with no finish date can't go in the chart.
+
+### Other fixes along the way
+- Django's `{# ... #}` comments only work on one line. A two-line one printed its text on the profile page, so the multi-line comments in profile, feedback and privacy now use `{% comment %}`.
+- In the colour themes, the profile header now uses the panel colours. The tiles, chart panels and Edit button use the page colours, and empty bar tracks follow the theme.
+
+### Tests
+- 8 new tests:
+  - Pages field: shown on the book page; saves and clears; puts a book on Want; refuses bad values.
+  - Stats: this year (tiles, monthly books and pages, missing page counts, rating spread, genres); all time (per-year columns); the page shows the switches; an empty profile.
+- **52 tests pass.**
+
+## 11 Dec 2026 · Profile dividers in the card colour
+*Prompt:* make the dividers the same colour as the cards and the other secondary elements.
+- The two lines on the profile page (under the header, and above "Your reading stats") were light grey (`--mist`). They now use `--bg-hero`, the same slate colour as the book cards, stat tiles, chart panels and the Edit button, so they read as quiet separators instead of bright lines.
+- This works in the colour themes too: `--bg-hero` is each theme's page colour, the same colour its cards use.
+
+## 11 Dec 2026 · Every page uses the profile's colours (dark page, lighter elements)
+*Prompt:* switch the colours on all pages so they match the profile page: the background darker, every other element lighter.
+
+### What changed
+- **Before:** most pages had a lighter top band (slate `#202628`) over a darker lower band (coal `#171717`), and cards were the opposite colour of whatever they sat on.
+- **Now:** every band on every page is coal (the dark colour). Cards, panels, tiles, switches, the "Currently reading" card, the Want/Finished/Liked cards, the theme pickers, the feedback card, the dark "Edit" / "Log out" buttons and the shelf-icon tooltips are all slate, the lighter colour.
+- **Unchanged:** inputs, light buttons and the search results' light cards (they were already lighter than the page), and the nav, phone tab bar and footer.
+
+### How
+- The token `--bg-hero` (the top band) now points to `--coal` instead of `--slate`, so every page's top band and the body background turn dark in one place.
+- The rules that painted an element `--coal` now use `--slate`. The places that used `--bg-hero` to mean "card colour" (profile tiles, panels and dividers) now say `--slate` directly.
+- The profile-only overrides from before became the default, so they were removed.
+- **Dividers:** the top band and the one under it are now the same colour, so a 2px rule in the card colour marks where one ends. It's under the book page's top part, above the homepage shelves, above search results and above the diary/calendar list, the same as on the profile.
+- **Inside the feedback card** (now the lighter colour), its Bug / Idea / Other switch and "sent" box go dark, so they still stand out.
+- **Card hover:** cards lighten a touch on hover (`#283034`) instead of turning near-black.
+
+### Colour themes
+- The theme rules were the other way round: they gave "ink" text to the top bands and panel text to the cards. That is now reversed: text straight on a page uses the theme's normal text colours, and every card-coloured element uses the ink colours.
+- Checked with Lavender on the homepage and the profile.
+
+### Checks
+- Screenshots: home, book page, Want, calendar, search, edit profile, profile; plus Lavender. CSS only; 52 tests still pass.

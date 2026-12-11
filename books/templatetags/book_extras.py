@@ -94,3 +94,12 @@ def rating_num(value):
         return ""
     number = float(value)
     return str(int(number)) if number.is_integer() else f"{number:.1f}"
+
+
+@register.filter
+def thousands(value):
+    """12345 -> "12,345" (always a comma, whatever the locale)."""
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return ""

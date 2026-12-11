@@ -233,7 +233,7 @@ body { text-rendering: optimizeLegibility; }
 
 /* shelf pages: cards lift, cover zooms, filters get the gold focus ring */
 .tbr-card { transition: transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), background-color var(--ease); }
-.tbr-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-2); background: #1d1d1d; }
+.tbr-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-2); background: #283034; }   /* the card colour, a touch lighter */
 .tbr-card:has(.tbr-card__link:active) { transform: translateY(-1px) scale(0.99); transition-duration: var(--dur-1); }
 .tbr-card:has(.tbr-card__link:focus-visible) { box-shadow: var(--ring), var(--shadow-2); }
 .tbr-card__link:focus-visible { outline: none; }

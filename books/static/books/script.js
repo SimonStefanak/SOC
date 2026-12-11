@@ -112,6 +112,17 @@
     });
   });
 
+  /* ---------- pages in your copy ---------- */
+
+  var pages = document.getElementById("pages");
+  if (pages) {
+    pages.addEventListener("change", save);
+    // Enter would submit the review form (and reload the page); save the number instead
+    pages.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); pages.blur(); }
+    });
+  }
+
   /* ---------- rating stars ---------- */
 
 

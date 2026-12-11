@@ -21,6 +21,7 @@ from .forms import (
     clean_review,
 )
 from .models import Book, Genre, Profile, Report, UserBook
+from .stats import reading_stats
 
 
 def home(request):
@@ -258,7 +259,7 @@ def _save_entry(form):
       a sensible shelf is chosen so the data isn't lost.
     """
     entry = form.save(commit=False)
-    has_data = any([entry.rating, entry.favorite, entry.date_started, entry.date_finished, entry.review_text])
+    has_data = any([entry.rating, entry.favorite, entry.date_started, entry.date_finished, entry.review_text, entry.pages])
 
     if not entry.status:
         if not has_data:
@@ -438,13 +439,16 @@ def register(request):
 
 @login_required
 def profile(request):
-    """Your profile: name, a couple of numbers and the last six books you finished."""
+    """Your profile: name, a couple of numbers, the last six books you finished,
+    and the reading stats for this year (?range=year, the default) or all time (?range=all)."""
     finished = UserBook.objects.filter(user=request.user, status=UserBook.Status.READ)
+    scope = "all" if request.GET.get("range") == "all" else "year"
     return render(request, "books/profile/index.html", {
         "finished_count": finished.count(),
         "this_year_count": finished.filter(date_finished__year=timezone.localdate().year).count(),
         "recent": finished.select_related("book")
                           .order_by(F("date_finished").desc(nulls_last=True), "-updated_at")[:6],
+        "stats": reading_stats(request.user, scope),
     })
 
 

@@ -1,9 +1,9 @@
 {% extends "books/base.html" %}
 {% block title %}Feedback{% endblock %}
 
-{# Bug reports and ideas: views.feedback saves each one as a Report, read in the admin.
+{% comment %} Bug reports and ideas: views.feedback saves each one as a Report, read in the admin.
    Logged-in only (@login_required), so there is no signed-out state here.
-   The field names (kind, message, page_url) must match forms.ReportForm. #}
+   The field names (kind, message, page_url) must match forms.ReportForm. {% endcomment %}
 {% block content %}
 <section class="doc-page doc-page--card">
   <div class="container">

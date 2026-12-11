@@ -100,6 +100,7 @@ html[data-theme] {
   --ice: var(--t-outline-text);
   --heart: var(--t-outline-text);
   --neutral: color-mix(in srgb, var(--t-panel) 72%, black);
+  --neutral-soft: color-mix(in srgb, var(--t-ink) 14%, transparent);   /* empty part of a stats bar */
   --avatar-bg: color-mix(in srgb, var(--t-panel) 70%, black);
   --rule: color-mix(in srgb, var(--t-nav-text) 25%, transparent);
   --cal-text: var(--t-text);
@@ -110,8 +111,11 @@ html[data-theme] {
 }
 html[data-theme] ::selection { background: rgb(var(--t-accent-rgb) / 0.55); }
 
-/* text sitting straight on the page background uses the "ink" colours */
-html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-hero, .auth, .diary-head, .profile-hero, .settings) {
+/* Every page band is now the panel colour (dark in the default look), so text that
+   sits straight on a page keeps the theme's normal text colours.
+   Cards, panels and switches are the page/"hero" colour instead, so they use the "ink" colours. */
+html[data-theme] :is(.current, .tbr-card, .theme-card, .review, .review-form textarea.is-saved:not(:focus),
+                     .tile, .panel, .btn-pill, .seg, .report__done, .doc--card, .shelf__status button::after) {
   --text: var(--t-ink);
   --text-strong: var(--t-ink-strong);
   --text-muted: var(--t-ink-muted);
@@ -119,36 +123,14 @@ html[data-theme] :is(.book-hero, .book-series, .home-hero, .shelf-page, .search-
   --steel: var(--t-ink-muted);
   --ice: var(--t-ink);
   --heart: var(--t-ink);
-  --cal-text: var(--t-ink);
-  --cal-dim: var(--t-ink-muted);
-  --cal-faint: color-mix(in srgb, var(--t-ink) 45%, transparent);
-  --cal-line: color-mix(in srgb, var(--t-ink) 25%, transparent);
   color: var(--text);   /* text that just inherits must follow the new colour too */
 }
-/* review bubbles (and your saved review) are page-coloured too, so they use the ink colours */
-html[data-theme] .review,
-html[data-theme] .review-form textarea.is-saved:not(:focus) {
-  --text: var(--t-ink);
-  --text-strong: var(--t-ink-strong);
-  --text-muted: var(--t-ink-muted);
-  color: var(--text);
-}
-/* ...but panels inside those areas keep the panel colours */
-html[data-theme] :is(.current, .tbr-card, .theme-card) {
+/* ...the feedback card's switch and "sent" box are dark again inside the lighter card */
+html[data-theme] .doc--card :is(.seg, .report__done) {
   --text: var(--t-text);
   --text-strong: var(--t-text-strong);
   --text-muted: var(--t-text-muted);
   --fog: var(--t-text-muted);
-  --steel: var(--t-outline);
-  --ice: var(--t-outline-text);
-  --heart: var(--t-outline-text);
-  color: var(--text);
-}
-/* profile "Recently read" cards sit on the page colour again */
-html[data-theme] .profile-grid .tbr-card {
-  --text: var(--t-ink);
-  --text-strong: var(--t-ink-strong);
-  --text-muted: var(--t-ink-muted);
   color: var(--text);
 }
 /* nav, phone tab bar and footer */
@@ -184,5 +166,5 @@ html[data-theme] .home-shelves .book-card__rating { color: inherit; }
 
 /* hover colours that were hard-coded for the default look */
 html[data-theme] .home-shelves .book-card:hover { background: color-mix(in srgb, var(--t-card) 90%, white); }
-html[data-theme] .tbr-card:hover { background: color-mix(in srgb, var(--t-panel) 90%, white); }
+html[data-theme] .tbr-card:hover { background: color-mix(in srgb, var(--t-hero) 90%, white); }
 html[data-theme] .cover:has(img) { background: color-mix(in srgb, var(--t-panel) 80%, black); }

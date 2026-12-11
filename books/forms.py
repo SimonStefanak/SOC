@@ -12,7 +12,14 @@ class ShelfForm(forms.ModelForm):
 
     class Meta:
         model = UserBook
-        fields = ["status", "date_started", "date_finished", "rating", "favorite"]
+        fields = ["status", "date_started", "date_finished", "pages", "rating", "favorite"]
+        error_messages = {
+            "pages": {
+                "invalid": "Pages must be a whole number.",
+                "min_value": "Pages must be at least 1.",
+                "max_value": "That's more pages than any book has. Check the number.",
+            },
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

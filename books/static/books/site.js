@@ -78,6 +78,12 @@
     });
   });
 
+  /* Profile stats: "This year / All time" applies as soon as it's clicked
+     (without JavaScript a "Show" button appears instead). */
+  document.querySelectorAll("form[data-autosubmit]").forEach(function (form) {
+    form.addEventListener("change", function () { form.submit(); });
+  });
+
   /* Shelf filters apply as soon as you pick an option. */
   document.querySelectorAll(".filters .filters__select").forEach(function (select) {
     select.addEventListener("change", function () { select.form.submit(); });
