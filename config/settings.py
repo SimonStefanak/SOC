@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -86,6 +87,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    "axes",   # brute-force protection: counts failed logins, locks out (see "Brute-force protection" below)
     "books",
 ]
 
@@ -97,6 +99,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # last on purpose: turns a locked-out login into the "Too many attempts" page
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -222,3 +226,27 @@ ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
+
+# Every login goes through these in order. Axes comes first: it refuses the attempt
+# straight away if that username + IP is locked out, before any password is checked.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+
+# Brute-force protection (django-axes)
+# Covers the login page and the admin login (everything that calls authenticate()),
+# plus "change password" and "delete account" on Edit profile (see books/forms.py).
+AXES_FAILURE_LIMIT = 5                        # the 5th wrong password locks...
+AXES_COOLOFF_TIME = timedelta(minutes=15)     # ...for 15 minutes, then it unlocks by itself
+# Lock the username + IP pair, not the account: a stranger typing your username wrong
+# can't lock *you* out, and one IP can't keep guessing your password.
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True                  # a correct login clears the earlier failures
+AXES_LOCKOUT_TEMPLATE = "registration/locked_out.html"   # shown with HTTP 429 Too Many Requests
+AXES_CLIENT_IP_CALLABLE = "books.security.client_ip"
+# How many proxies (nginx, the host's load balancer...) sit in front of Django. 0 = none
+# (runserver, this computer). Behind a proxy every visitor would otherwise share the
+# proxy's IP, and one attacker would lock everybody out. See books/security.py.
+TRUSTED_PROXY_COUNT = int(os.environ.get("DJANGO_TRUSTED_PROXY_COUNT", "0") or 0)

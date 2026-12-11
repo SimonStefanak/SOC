@@ -345,3 +345,76 @@ class BookGraphImportTests(TestCase):
         # its own edition only had the "no photo" placeholder, so another edition's cover is used
         self.assertEqual(second.image_url, "https://images.gr-assets.com/books/999m/46.jpg")
         self.assertEqual(UserBook.objects.count(), 2)
+
+
+class BruteForceTests(TestCase):
+    """django-axes: 5 wrong passwords for one username from one IP lock that pair for 15 minutes."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+
+    def log_in(self, password, ip="10.0.0.1", username="reader"):
+        return self.client.post(reverse("login"), {"username": username, "password": password}, REMOTE_ADDR=ip)
+
+    def test_fifth_wrong_password_locks_out_even_the_right_one(self):
+        for _ in range(4):
+            self.assertEqual(self.log_in("wrong").status_code, 200)   # the form again, with an error
+        locked = self.log_in("wrong")
+        self.assertEqual(locked.status_code, 429)
+        self.assertContains(locked, "Too many attempts", status_code=429)
+        self.assertContains(locked, "15 minutes", status_code=429)
+        # locked means locked: the right password doesn't get through either
+        self.assertEqual(self.log_in("s3cret-pass-123").status_code, 429)
+
+    def test_lockout_is_per_username_and_ip(self):
+        for _ in range(5):
+            self.log_in("wrong", ip="10.0.0.1")
+        # the real user on another network can still log in
+        self.assertEqual(self.log_in("s3cret-pass-123", ip="10.0.0.2").status_code, 302)
+        # and the locked IP can still try a different account
+        User.objects.create_user("other", "other@example.com", "an0ther-pass-456")
+        self.assertEqual(self.log_in("an0ther-pass-456", ip="10.0.0.1", username="other").status_code, 302)
+
+    def test_correct_login_clears_earlier_failures(self):
+        for _ in range(4):
+            self.log_in("wrong")
+        self.assertEqual(self.log_in("s3cret-pass-123").status_code, 302)
+        self.client.logout()
+        for _ in range(4):   # 4 more wrong ones: not locked, the count started over
+            self.assertEqual(self.log_in("wrong").status_code, 200)
+
+    def test_wrong_current_password_on_edit_profile_counts_too(self):
+        self.client.force_login(self.user)
+        data = {"form": "password", "old_password": "wrong", "new_password1": "Brand-new-pass-789",
+                "new_password2": "Brand-new-pass-789"}
+        for _ in range(4):
+            self.assertEqual(self.client.post(reverse("edit_profile"), data).status_code, 200)
+        self.assertEqual(self.client.post(reverse("edit_profile"), data).status_code, 429)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("s3cret-pass-123"))   # unchanged
+
+    def test_register_still_logs_you_in(self):
+        response = self.client.post(reverse("register"), {
+            "username": "newbie", "email": "newbie@example.com",
+            "password1": "Brand-new-pass-789", "password2": "Brand-new-pass-789"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(username="newbie").pk)
+
+
+class ClientIpTests(TestCase):
+    def ip(self, remote, forwarded=None):
+        from django.test import RequestFactory
+        from .security import client_ip
+        extra = {"REMOTE_ADDR": remote}
+        if forwarded is not None:
+            extra["HTTP_X_FORWARDED_FOR"] = forwarded
+        return client_ip(RequestFactory().get("/", **extra))
+
+    def test_without_proxy_the_header_is_ignored(self):
+        # a visitor can't dodge the lockout by sending a made-up X-Forwarded-For
+        self.assertEqual(self.ip("203.0.113.5", "1.2.3.4"), "203.0.113.5")
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_behind_one_proxy_the_entry_it_added_is_used(self):
+        # the visitor wrote "1.2.3.4"; our proxy appended the real address
+        self.assertEqual(self.ip("10.0.0.1", "1.2.3.4, 203.0.113.5"), "203.0.113.5")

@@ -500,3 +500,79 @@ Deleting a database row does not delete the file it points to, so this is handle
 - Running the import again is safe: books are matched by work id and updated, not duplicated.
 - New test: `BookGraphImportTests` runs the import on three tiny `.json.gz` files. It checks that a shelved book keeps its id and review, an unused old book is deleted, a book under the ratings limit is skipped, the main author is not the illustrator, the series is parsed, and the cover fallback works. 27 tests pass.
 - Files: `books/management/commands/import_book_graph.py` (new), `books/models.py`, migration `0010`, `base.html` (footer), `books/tests.py`.
+
+## 11 Dec 2026 · Brute-force protection: options
+*Prompt:* what do you suggest for brute-force prevention?
+- **Where a password is checked today:**
+  - the login page (`/accounts/login/`, Django's built-in view),
+  - the admin login (hidden URL from `.env`),
+  - the "change password" and "delete account" forms on Edit profile (these ask for the current password).
+- **Nothing limits wrong guesses yet.** What already helps:
+  - Django stores passwords with PBKDF2 (slow to crack if the database leaks).
+  - Registration enforces the password rules (8+ characters, not a common password).
+- **Option A, django-axes** (the usual Django package):
+  - Records every failed login in the database and locks out after N failures, for the login and the admin.
+  - Comes with an admin page of attempts and lockouts.
+  - One dependency and a few lines in settings.
+- **Option B, own small limiter** (about 60 lines, no new package):
+  - Counts failures in Django's cache per IP address and per username + IP pair, and blocks with "Too many attempts, try again in N minutes".
+  - Easy to explain in the SOC write-up, and also covers the change-password and delete-account forms.
+- **Lockout by username + IP rather than by username alone,** so an attacker can't lock a real user out just by typing their name wrong 5 times.
+- Nothing was changed yet.
+
+## 11 Dec 2026 · Is django-axes enough?
+*Prompt:* will django-axes be enough?
+- **Yes for the parts that matter:** axes watches every login that goes through Django's `authenticate()`, which covers the login page and the admin login. Those are the only places an outsider can guess passwords.
+- **Not covered:** the change-password and delete-account forms check the password directly (`check_password`), so axes doesn't see them. Only someone already logged in can reach them, so the risk is low.
+- **Settings that must be set** (the defaults are not ideal):
+  - a cool-off time, otherwise a locked-out user stays locked until an admin resets them,
+  - lockout per username + IP, so nobody can lock a real user out from anywhere,
+  - a sensible failure limit.
+- **When deploying behind a proxy (nginx, a hosting platform):** axes must be told how to read the real visitor IP. Otherwise every visitor looks like the proxy's IP and one attacker would lock everybody out.
+- **No per-IP limit stops a large botnet** (one guess from each of thousands of IPs). The defence there is strong passwords, which the registration rules already enforce.
+
+## 11 Dec 2026 · Brute-force protection with django-axes
+*Prompt:* set up django-axes.
+
+### What it does
+- After **5 wrong passwords** for the same **username from the same IP address**, that pair is **locked for 15 minutes**. While locked, even the right password is refused, and a "Too many attempts" page is shown with HTTP status **429 Too Many Requests**.
+- Each new try during the lockout starts the 15 minutes over (axes default). An attacker who keeps hammering stays locked out.
+- A correct login clears the earlier failures (`AXES_RESET_ON_SUCCESS`).
+- **Lockout is per username + IP**, not per account:
+  - A stranger typing your username wrong can't lock *you* out; you can still log in from your own network.
+  - One IP can't keep guessing one account's password.
+- **Covered:**
+  - the login page and the admin login (both go through Django's `authenticate()`, which axes watches),
+  - "Change password" and "Delete account" on Edit profile.
+
+### How it fits into Django (the code)
+- `pip install django-axes` (version 9.1.0, officially supports Django 6.1), added to `requirements.txt`.
+- **settings.py:**
+  - `"axes"` added to `INSTALLED_APPS`. Its migrations create the tables for attempts and lockouts, visible in the admin under "Axes".
+  - `axes.middleware.AxesMiddleware` added *last* in `MIDDLEWARE`. When a request is locked out, it replaces the page with the lockout page.
+  - `AUTHENTICATION_BACKENDS` = axes' backend first, then Django's normal `ModelBackend`. Every login asks axes first, and axes refuses a locked username + IP *before* any password is checked.
+  - The `AXES_*` settings: failure limit 5, cool-off 15 minutes, lockout parameters `[["username", "ip_address"]]` (the inner list means "this combination"), reset on success, and the lockout template.
+- **Change password / delete account:**
+  - Django's own change-password form checks the password with `user.check_password()`, which axes never sees.
+  - New helper `password_is_right()` in `forms.py` checks it with `authenticate()` instead, so a wrong guess counts like a wrong login.
+  - `CheckedPasswordChangeForm` (a subclass of Django's `PasswordChangeForm`) and `DeleteAccountForm` use it. They get the `request` so axes knows the IP.
+- **Register:** with two login backends, `login()` must be told which one logged the user in, so it now passes `backend="django.contrib.auth.backends.ModelBackend"`.
+- **Lockout page:** `templates/registration/locked_out.html`, styled like the login page. `{% widthratio cooloff_timedelta.seconds 60 1 %}` turns the 900-second cool-off into "15 minutes".
+
+### The visitor's real IP (`books/security.py`)
+- On this computer, the IP is simply the connection's address (`REMOTE_ADDR`).
+- On a real server with a proxy in front (nginx, a hosting platform), `REMOTE_ADDR` is the proxy, the same for every visitor. Then one attacker would lock *everybody* out of that username.
+- The proxy writes the real address into the `X-Forwarded-For` header. The visitor can put fake addresses at the start of that header, so only the entries our own proxies appended can be trusted. With N proxies, the real address is the N-th entry from the right.
+- N is set by `DJANGO_TRUSTED_PROXY_COUNT` in `.env` (0 here, usually 1 on a server; documented in `.env.example`). With 0, the header is ignored completely, so nobody can dodge the lockout by sending a made-up header.
+
+### How to unlock someone early
+- In the admin, under Axes, "Access attempts": delete the row.
+- Or run `python manage.py axes_reset` to clear all lockouts, or `axes_reset_username <name>` for one user.
+
+### Tests (34 pass)
+- The 5th wrong password returns 429, and then even the right password is refused.
+- The lockout is per username + IP: the same user from another IP, and another user from the locked IP, can both still log in.
+- A correct login resets the count.
+- 5 wrong "current password" entries on Edit profile also lock, and the password stays unchanged.
+- Registering still logs you in.
+- `client_ip` ignores a fake `X-Forwarded-For` when there is no proxy, and picks the right entry behind one.

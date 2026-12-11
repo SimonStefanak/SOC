@@ -1,6 +1,6 @@
 from django import forms
-from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
 
 from .avatars import make_avatar
 from .models import UserBook
@@ -98,17 +98,40 @@ class AvatarForm(forms.Form):
         return make_avatar(self.cleaned_data["avatar"])
 
 
+def password_is_right(request, user, password):
+    """Check the logged-in user's password *through the login system* (authenticate)
+    rather than user.check_password(), so django-axes counts wrong guesses here too.
+    After 5 wrong ones the username + IP is locked out for 15 minutes and the
+    middleware shows the "Too many attempts" page instead of the form."""
+    return authenticate(request, username=user.get_username(), password=password) is not None
+
+
+class CheckedPasswordChangeForm(PasswordChangeForm):
+    """Django's change-password form, with the "current password" check counted by axes."""
+
+    def __init__(self, user, *args, request=None, **kwargs):
+        self.request = request
+        super().__init__(user, *args, **kwargs)
+
+    def clean_old_password(self):
+        old_password = self.cleaned_data["old_password"]
+        if not password_is_right(self.request, self.user, old_password):
+            raise forms.ValidationError(self.error_messages["password_incorrect"], code="password_incorrect")
+        return old_password
+
+
 class DeleteAccountForm(forms.Form):
     """Deleting the account asks for the password, so it can't happen by accident."""
 
     password = forms.CharField(widget=forms.PasswordInput)
 
-    def __init__(self, user, *args, **kwargs):
+    def __init__(self, user, *args, request=None, **kwargs):
         self.user = user
+        self.request = request
         super().__init__(*args, **kwargs)
 
     def clean_password(self):
         password = self.cleaned_data["password"]
-        if not self.user.check_password(password):
+        if not password_is_right(self.request, self.user, password):
             raise forms.ValidationError("That password isn't right.")
         return password

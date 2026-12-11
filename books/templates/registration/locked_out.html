@@ -1,0 +1,18 @@
+{% extends "books/base.html" %}
+{% block title %}Too many attempts{% endblock %}
+
+{% comment %}
+  Shown by django-axes (HTTP 429) after 5 wrong passwords for the same username from
+  the same IP. cooloff_timedelta is AXES_COOLOFF_TIME; widthratio turns its seconds
+  into minutes. Trying again during the wait starts the wait over.
+{% endcomment %}
+{% block content %}
+<section class="auth">
+  <div class="auth__form">
+    <h1 class="auth__title">Too many attempts</h1>
+    <p class="form-error" role="alert">That password was wrong too many times, so logging in{% if username %} as <strong>{{ username }}</strong>{% endif %} from this device is paused.</p>
+    <p class="auth__alt">Wait {% if cooloff_timedelta %}{% widthratio cooloff_timedelta.seconds 60 1 %} minutes{% else %}a while{% endif %}, then try again. Each new try during the wait starts it over.</p>
+    <a class="btn-gold auth__submit" href="{% url 'home' %}">Go to home</a>
+  </div>
+</section>
+{% endblock %}

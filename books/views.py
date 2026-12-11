@@ -5,7 +5,6 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -18,7 +17,7 @@ from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
 from .forms import (
-    AccountForm, AvatarForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm, clean_review,
+    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm, clean_review,
 )
 from .models import Book, Genre, Profile, UserBook
 
@@ -424,7 +423,8 @@ def register(request):
         form = RegisterForm(request.POST)
         if form.is_valid():
             user = form.save()
-            login(request, user)
+            # with two login backends (axes + Django's) login() must be told which one
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, f"Welcome to BookLog, {user.username}!")
             return redirect(next_url or "home")
     else:
@@ -462,7 +462,7 @@ def edit_profile(request):
     field says which one was sent."""
     user = request.user
     account_form = AccountForm(instance=user)
-    password_form = PasswordChangeForm(user)
+    password_form = CheckedPasswordChangeForm(user)
     delete_form = DeleteAccountForm(user)
     avatar_form = AvatarForm()
 
@@ -494,7 +494,7 @@ def edit_profile(request):
                 messages.success(request, "Profile saved.")
                 return redirect("edit_profile")
         elif which == "password":
-            password_form = PasswordChangeForm(user, request.POST)
+            password_form = CheckedPasswordChangeForm(user, request.POST, request=request)
             if password_form.is_valid():
                 password_form.save()
                 update_session_auth_hash(request, password_form.user)  # stay logged in
@@ -507,7 +507,7 @@ def edit_profile(request):
                 messages.success(request, "Colours saved.")
             return redirect("edit_profile")
         elif which == "delete":
-            delete_form = DeleteAccountForm(user, request.POST)
+            delete_form = DeleteAccountForm(user, request.POST, request=request)
             if delete_form.is_valid():
                 logout(request)
                 user.delete()   # UserBook rows go with it (on_delete=CASCADE)
