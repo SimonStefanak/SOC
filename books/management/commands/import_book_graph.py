@@ -13,10 +13,10 @@ Needs these files from https://mengtingwan.github.io/data/goodreads (one JSON ob
 Licence: academic, non-commercial use; cite the paper (credited in the site footer).
 
 What it does, in order:
- 1. works file  -> keep the works with at least --min-ratings ratings and remember each
-                   work's "best" edition (best_book_id), the one Goodreads shows by default
- 2. books file  -> read the full record of only those editions (title, cover, description,
-                   ISBN, author ids, shelves); every other line is skipped without parsing
+ 1. works file  -> keep the works with at least --min-ratings ratings
+ 2. books file  -> for each of those works, pick ONE edition to show: English first, then
+                   the most-rated (see edition_rank). Works with no English edition are
+                   left out. Lines of other works are skipped without parsing.
  3. authors     -> look up the names of the authors that are needed
  4. database    -> one transaction (all or nothing):
        * a book that is already in the database AND in the new data is updated in place,
@@ -48,13 +48,9 @@ from .import_books import (GENRES, TOP_GENRES_PER_BOOK, clean_cover, isbn10_is_v
 DEFAULT_DIR = Path(settings.BASE_DIR) / "data" / "goodreads-graph"
 GOODBOOKS_CSV = Path(settings.BASE_DIR) / "data" / "books.csv"
 
-# Cheap test before parsing a 2 GB file: pull the edition id out of the raw line and
-# only run json.loads on the ~1 in 25 lines that are wanted.
-BOOK_ID = re.compile(r'"book_id": "(\d+)"')
-# For the cover fallback, the same quick look at every edition's work, cover and ratings
+# Cheap test before parsing a 2 GB file: pull the work id out of the raw line and only
+# run json.loads on the editions of works that are wanted.
 WORK_ID = re.compile(r'"work_id": "(\d+)"')
-IMAGE_URL = re.compile(r'"image_url": "([^"]*)"')
-RATINGS = re.compile(r'"ratings_count": "(\d+)"')
 # Goodreads cover sizes are a letter after the timestamp: .../books/1447303603m/2767052.jpg
 COVER_SIZE = re.compile(r"/(\d+)m/")
 GENRE_FOR_SHELF = {shelf: genre for genre, shelves in GENRES.items() for shelf in shelves}
@@ -108,6 +104,24 @@ def tidy_description(text):
     return re.sub(r"\n{3,}", "\n\n", text)
 
 
+def is_latin(text):
+    """True if every letter is from the Latin alphabet (accents allowed): "Les Misérables"
+    yes, Arabic, Japanese or Cyrillic titles no."""
+    return all(ord(ch) < 0x250 for ch in text if ch.isalpha())
+
+
+def edition_rank(language_code, title):
+    """Is this edition English? 2 = marked English (eng, en-US, en-GB...),
+    1 = probably: no language given but a Latin-script title (many English editions,
+    even the main ones, have no code), 0 = no, another language: never picked."""
+    code = (language_code or "").lower()
+    if code == "eng" or code == "en" or code.startswith("en-"):
+        return 2
+    if not code and is_latin(title or ""):
+        return 1
+    return 0
+
+
 def top_genres(popular_shelves):
     """Readers' shelves -> the book's top genres as [(genre, count)], synonyms added up."""
     totals = defaultdict(int)
@@ -142,7 +156,7 @@ class Command(BaseCommand):
     # ---------- 1-3: read the files ----------
 
     def read_works(self, path, min_ratings):
-        """best_book_id -> work info, for works with enough ratings."""
+        """work_id -> work info, for works with enough ratings."""
         works = {}
         for line in read_lines(path):
             w = json.loads(line)
@@ -151,8 +165,9 @@ class Command(BaseCommand):
             if ratings < min_ratings or not best or w.get("media_type") not in ("book", ""):
                 continue
             total = to_int(w["ratings_sum"]) or 0
-            works[best] = {
+            works[int(w["work_id"])] = {
                 "work_id": int(w["work_id"]),
+                "best_book_id": best,   # Goodreads' default edition: breaks ties below
                 "ratings": ratings,
                 "avg": (Decimal(total) / ratings).quantize(Decimal("0.01"), ROUND_HALF_UP),
                 "year": to_int(w["original_publication_year"]),
@@ -161,35 +176,46 @@ class Command(BaseCommand):
         return works
 
     def read_editions(self, path, works):
-        """book_id -> the fields we keep from that edition's full record."""
-        editions = {}
-        # Cover fallback: about a third of the chosen editions only have Goodreads' "no photo"
-        # picture, but another edition of the same book (paperback, hardback...) often has one.
-        # work_id -> (ratings, cover) of the most-rated edition that has a real cover.
-        wanted_works = {w["work_id"] for w in works.values()}
+        """work_id -> the fields we keep from the edition chosen for that work.
+
+        Every edition of a wanted work competes. Only English editions (rank 1 or 2) can
+        win; among them the most-rated edition wins, then Goodreads' default edition, then
+        the one actually marked English."""
+        editions, best_key = {}, {}
+        # Cover fallback: the chosen edition may only have Goodreads' "no photo" picture,
+        # but another edition of the same book (paperback, hardback...) often has one.
+        # work_id -> ((is English, ratings), cover) of the best edition that has a real cover.
         self.other_covers = {}
         for n, line in enumerate(read_lines(path), 1):
             if n % 500_000 == 0:
-                self.stdout.write(f"  ...{n:,} editions read, {len(editions):,} kept")
+                self.stdout.write(f"  ...{n:,} editions read, {len(editions):,} books chosen so far")
             work = WORK_ID.search(line)
-            if work and int(work.group(1)) in wanted_works:
-                cover = IMAGE_URL.search(line)
-                cover = clean_cover(cover.group(1)) if cover else ""
-                if cover:
-                    ratings = RATINGS.search(line)
-                    ratings = int(ratings.group(1)) if ratings else 0
-                    best = self.other_covers.get(int(work.group(1)))
-                    if not best or ratings > best[0]:
-                        self.other_covers[int(work.group(1))] = (ratings, cover)
-            m = BOOK_ID.search(line)
-            if not m or int(m.group(1)) not in works:
+            if not work or int(work.group(1)) not in works:
                 continue
+            work_id = int(work.group(1))
             b = json.loads(line)
+            ratings = to_int(b.get("ratings_count")) or 0   # ratings of this edition
+            title = b.get("title") or b.get("title_without_series") or ""
+            rank = edition_rank(b.get("language_code"), title)
+
+            # covers of English editions first too, so an English book doesn't get a translation's cover
+            cover = clean_cover(b.get("image_url"))
+            cover_key = (rank > 0, ratings)
+            if cover and cover_key > self.other_covers.get(work_id, ((False, -1), ""))[0]:
+                self.other_covers[work_id] = (cover_key, cover)
+
+            if rank == 0:
+                continue   # not English: never chosen
+            key = (ratings, int(b["book_id"]) == works[work_id]["best_book_id"], rank)
+            if work_id in best_key and key <= best_key[work_id]:
+                continue
+            best_key[work_id] = key
             # the first author listed without a role ("Illustrator", "Translator"...) is the author
             people = b.get("authors") or []
             main = next((a for a in people if not a.get("role")), people[0] if people else None)
-            editions[int(b["book_id"])] = {
-                "title": b.get("title") or b.get("title_without_series") or "",
+            editions[work_id] = {
+                "book_id": int(b["book_id"]),
+                "title": title,
                 "author_id": main["author_id"] if main else None,
                 "description": tidy_description(b.get("description")),
                 "language_code": (b.get("language_code") or "")[:10],
@@ -198,7 +224,11 @@ class Command(BaseCommand):
                 "image_url": clean_cover(b.get("image_url")),
                 "genres": top_genres(b.get("popular_shelves") or []),
             }
-        self.stdout.write(f"Editions found: {len(editions)} (of {len(works)} works)")
+        marked = sum(1 for k in best_key.values() if k[2] == 2)
+        self.stdout.write(
+            f"Books with an English edition: {len(editions)} of {len(works)} works "
+            f"({marked} marked English, {len(editions) - marked} with no language given but a "
+            f"Latin-script title); {len(works) - len(editions)} left out as not English.")
         return editions
 
     def read_authors(self, path, editions):
@@ -216,7 +246,7 @@ class Command(BaseCommand):
     def save(self, works, editions, authors):
         self.backfill_goodbooks_work_ids()
 
-        new_work_ids = {works[book_id]["work_id"] for book_id in editions}
+        new_work_ids = set(editions)
         shelved = set(UserBook.objects.values_list("book_id", flat=True).distinct())
 
         # Old books: update the ones that are in the new data, keep the shelved rest, delete the others.
@@ -245,8 +275,8 @@ class Command(BaseCommand):
         series_by_name = {s.name: s for s in Series.objects.all()}
 
         to_create, to_update, genres_for_work = [], [], {}
-        for book_id, e in editions.items():
-            work = works[book_id]
+        for work_id, e in editions.items():
+            work, book_id = works[work_id], e["book_id"]
             title, series_name, position = parse_title(e["title"])
             if series_name and series_name not in series_by_name:
                 series_by_name[series_name] = Series.objects.create(name=series_name[:255])
@@ -272,7 +302,7 @@ class Command(BaseCommand):
             book.goodreads_work_id = work["work_id"]
             book.source = Book.Source.BOOK_GRAPH
             # this edition's cover, else another edition's, else the cover the book already had
-            cover = e["image_url"] or self.other_covers.get(work["work_id"], (0, ""))[1]
+            cover = e["image_url"] or self.other_covers.get(work_id, (None, ""))[1]
             if cover or not book.image_url:
                 book.image_url = cover
                 book.small_image_url = small_cover(cover)

@@ -95,7 +95,13 @@
             <h2 class="footer__heading">Project</h2>
             <ul class="footer__links">
               <li><a href="#">About</a></li>
-              <li><a href="#">Data sources</a></li>
+              {% url 'data_sources' as data_sources_url %}
+              <li><a href="{{ data_sources_url }}"{% if request.path == data_sources_url %} aria-current="page"{% endif %}>Data sources</a></li>
+              {% url 'privacy' as privacy_url %}
+              <li><a href="{{ privacy_url }}"{% if request.path == privacy_url %} aria-current="page"{% endif %}>Privacy</a></li>
+              {# ?from= fills in "Which page?" with the page the link was clicked on #}
+              {% url 'feedback' as feedback_url %}
+              <li>{% if request.path == feedback_url %}<a href="{{ feedback_url }}" aria-current="page">Feedback</a>{% else %}<a href="{{ feedback_url }}?from={{ request.get_full_path|urlencode:'' }}">Feedback</a>{% endif %}</li>
             </ul>
           </div>
         </nav>

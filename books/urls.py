@@ -1,5 +1,5 @@
 from django.urls import path
-from django.views.generic import RedirectView
+from django.views.generic import RedirectView, TemplateView
 
 from . import views
 
@@ -10,6 +10,9 @@ urlpatterns = [
     path("book/<int:book_id>/start/", views.start_book, name="start_book"),
     path("book/<int:book_id>/quick/", views.quick_update, name="quick_update"),
     path("search/", views.search, name="search"),
+    path("data-sources/", TemplateView.as_view(template_name="books/pages/data_sources.html"), name="data_sources"),
+    path("privacy/", TemplateView.as_view(template_name="books/pages/privacy.html"), name="privacy"),
+    path("feedback/", views.feedback, name="feedback"),
     path("accounts/register/", views.register, name="register"),
     path("want/", views.to_be_read, name="to_be_read"),
     # old address of the Want page, kept so existing links and bookmarks still work

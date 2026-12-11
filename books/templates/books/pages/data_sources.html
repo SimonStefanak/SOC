@@ -1,0 +1,69 @@
+{% extends "books/base.html" %}
+{% block title %}Data sources{% endblock %}
+
+{# Where the book data comes from. The dataset's licence asks for the two citations below. #}
+{% block content %}
+<section class="doc-page">
+  <div class="container">
+    <article class="doc">
+
+      <h1 class="doc__title">Data sources</h1>
+      <p class="doc__lead">booklog.sk is a non-commercial school project. This page explains where the
+        book information comes from.</p>
+
+      <h2>Book catalog</h2>
+      <p>Catalog is built from the UCSD Goodreads Book Graph, a research dataset collected by
+        Mengting Wan and Julian McAuley at the University of California San Diego.</p>
+      <p>From it, booklog.sk uses each book&rsquo;s title, author, description, original publication
+        year, genres and cover link. Only books with at least 1,000 ratings and an English edition
+        are included, about 86,000 in total.</p>
+      <p>The dataset was collected in 2017, so books published after that are missing and some
+        details may be out of date or wrong. The dataset is provided for academic, non-commercial
+        use, and booklog.sk uses it on that basis.</p>
+      <p>If you use this data yourself, please cite the original authors:</p>
+      <ol class="doc__cites">
+        <li>Mengting Wan, Julian McAuley. <cite>Item Recommendation on Monotonic Behavior
+          Chains.</cite> RecSys 2018.</li>
+        <li>Mengting Wan, Rishabh Misra, Ndapa Nakashole, Julian McAuley. <cite>Fine-Grained Spoiler
+          Detection from Large-Scale Review Corpora.</cite> ACL 2019.</li>
+      </ol>
+      <p class="doc__meta">Dataset:
+        <a href="https://mengtingwan.github.io/data/goodreads" rel="noopener">mengtingwan.github.io/data/goodreads</a></p>
+
+      <h2>Ratings</h2>
+      <p>There are two kinds of ratings on booklog.sk:</p>
+      <dl class="doc__defs">
+        <div>
+          <dt>Catalog ratings:</dt>
+          <dd>the average rating and number of ratings from Goodreads, as recorded in the
+            dataset in 2017.</dd>
+        </div>
+        <div>
+          <dt>booklog.sk ratings:</dt>
+          <dd>ratings and reviews given by booklog.sk users. They update as people use the
+            site.</dd>
+        </div>
+      </dl>
+
+      <h2>Covers</h2>
+      <p>Book covers are loaded from Goodreads. Covers are the work of their publishers and
+        designers and are shown only to help identify each book. booklog.sk claims no rights
+        to them.</p>
+
+      <h2>Community content</h2>
+      <p>Reading diaries, ratings and reviews are written by booklog.sk users. Each user is
+        responsible for what they write. To see how user data is stored and protected, read the
+        <a href="{% url 'privacy' %}">Privacy page</a>.</p>
+
+      <h2>Fonts</h2>
+      <p>The site uses the Inter and Source Serif 4 typefaces, served by Google Fonts and released
+        under the SIL Open Font License.</p>
+
+      <h2>Corrections</h2>
+      <p>Found a wrong title, author, description or cover? Write to
+        <a href="mailto:sstefanak6@gmail.com">sstefanak6@gmail.com</a> and I&rsquo;ll fix it.</p>
+
+    </article>
+  </div>
+</section>
+{% endblock %}

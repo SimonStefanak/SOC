@@ -166,3 +166,31 @@ class Profile(models.Model):
 def delete_avatar_file(sender, instance, **kwargs):
     if instance.avatar:
         instance.avatar.delete(save=False)
+
+
+class Report(models.Model):
+    """A bug report, idea or note sent from the Feedback page. Read in the admin."""
+
+    class Kind(models.TextChoices):
+        BUG = "bug", "Bug"
+        IDEA = "idea", "Idea"
+        OTHER = "other", "Other"
+
+    MESSAGE_MAX_LENGTH = 2000
+
+    # CASCADE on purpose: the privacy page promises that deleting an account
+    # removes the reader's content, and reports are part of that.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.BUG)
+    message = models.TextField(max_length=MESSAGE_MAX_LENGTH)
+    page_url = models.URLField("page", blank=True)      # bugs only
+    # filled in by the view, never by the form: the client can't be trusted with these
+    user_agent = models.CharField(max_length=300, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    handled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} from {self.user} on {self.created:%d.%m.%Y}"

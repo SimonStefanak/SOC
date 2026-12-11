@@ -46,6 +46,28 @@
     });
   });
 
+  /* Feedback: the message label and hint follow the chosen type (the wording lives
+     in the template's data-label / data-hint), and "Which page?" shows for bugs only.
+     A hidden page box is not cleared, so switching back keeps what was typed;
+     the server ignores it unless the report is a bug. */
+  var reportForm = document.getElementById("report-form");
+  if (reportForm) {
+    var where = document.getElementById("report-where");
+    var label = document.getElementById("report-label");
+    var message = document.getElementById("report-message");
+    var showKind = function () {
+      var picked = reportForm.querySelector("input[name=kind]:checked");
+      if (!picked) return;
+      where.hidden = picked.value !== "bug";
+      label.textContent = picked.dataset.label;
+      message.placeholder = picked.dataset.hint;
+    };
+    reportForm.querySelectorAll("input[name=kind]").forEach(function (radio) {
+      radio.addEventListener("change", showKind);
+    });
+    showKind();
+  }
+
   /* Profile picture: send the form as soon as a file is picked (no separate "Upload" click). */
   document.querySelectorAll(".avatar-form input[type=file]").forEach(function (input) {
     input.addEventListener("change", function () {

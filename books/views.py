@@ -17,9 +17,10 @@ from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
 from .forms import (
-    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, RegisterForm, ReviewForm, ShelfForm, clean_review,
+    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, RegisterForm, ReportForm, ReviewForm, ShelfForm,
+    clean_review,
 )
-from .models import Book, Genre, Profile, UserBook
+from .models import Book, Genre, Profile, Report, UserBook
 
 
 def home(request):
@@ -526,4 +527,37 @@ def edit_profile(request):
         "password_form": password_form,
         "delete_form": delete_form,
         "avatar_form": avatar_form,
+    })
+
+
+REPORTS_PER_DAY = 10   # enough for any honest reader; stops one account flooding the inbox
+
+
+@login_required
+def feedback(request):
+    """Bug reports and ideas. Each one is a Report row, read in the admin."""
+    if request.method == "POST":
+        form = ReportForm(request.POST)
+        recent = Report.objects.filter(user=request.user, created__gte=timezone.now() - timedelta(days=1))
+        if recent.count() >= REPORTS_PER_DAY:
+            form.add_error(None, "You've sent a lot of reports today. Please try again tomorrow.")
+        if form.is_valid():
+            report = form.save(commit=False)
+            report.user = request.user
+            report.user_agent = request.META.get("HTTP_USER_AGENT", "")[:300]
+            report.save()
+            # POST/redirect/GET: a reload can't send the same report twice
+            return redirect(f"{request.path}?sent=1")
+    else:
+        # The footer link passes the page it was clicked on (?from=/book/12/),
+        # so "Which page?" starts filled in. Only this site's own paths are used.
+        came_from = request.GET.get("from", "")
+        page = ""
+        if came_from.startswith("/") and url_has_allowed_host_and_scheme(came_from, allowed_hosts={request.get_host()}):
+            page = request.build_absolute_uri(came_from)
+        form = ReportForm(initial={"page_url": page})
+    return render(request, "books/pages/feedback.html", {
+        "form": form,
+        "sent": request.method == "GET" and "sent" in request.GET,
+        "kind": form["kind"].value() or Report.Kind.BUG,
     })

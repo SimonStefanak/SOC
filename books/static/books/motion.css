@@ -321,15 +321,21 @@ body { text-rendering: optimizeLegibility; }
    Text fields: soft gold ring on focus
    ========================================================= */
 .review-form textarea,
+.field textarea,
 .search-form input,
+.report input,
 .auth__form input {
   transition: box-shadow var(--dur-2) var(--ease-out), background-color var(--ease);
 }
 .review-form textarea:hover,
+.field textarea:hover,
 .search-form input:hover,
+.report input:hover,
 .auth__form input:hover { background: #e2e8e9; }
 .review-form textarea:focus,
+.field textarea:focus,
 .search-form input:focus,
+.report input:focus,
 .auth__form input:focus { outline: none; background: #e6ebec; box-shadow: var(--ring); }
 
 /* =========================================================

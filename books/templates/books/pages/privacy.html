@@ -1,0 +1,111 @@
+{% extends "books/base.html" %}
+{% block title %}Privacy{% endblock %}
+
+{# What the site stores and why. Keep it in step with the code: models.py (what is stored),
+   settings.py AXES_* (login lockout), and update the date when anything here changes. #}
+{% block content %}
+<section class="doc-page">
+  <div class="container">
+    <article class="doc">
+
+      <h1 class="doc__title">Privacy</h1>
+      <p class="doc__updated">Last updated: 11.12.2026</p>
+      <p class="doc__lead">booklog.sk is a non-commercial school project run by &Scaron;imon
+        &Scaron;tefa&ncaron;&aacute;k. This page explains what data the site stores about you,
+        why, and what you can do about it.</p>
+      <p class="doc__meta">Contact:
+        <a href="mailto:sstefanak6@gmail.com">sstefanak6@gmail.com</a></p>
+
+      <h2>What we store</h2>
+
+      <h3>Your account</h3>
+      <ul>
+        <li>Username, email address and password. Passwords are stored only as a secure hash, so
+          nobody, including me, can read them.</li>
+        <li>Profile picture, if you upload one.</li>
+        <li>Your chosen colour theme.</li>
+      </ul>
+
+      <h3>Your reading diary</h3>
+      <ul>
+        <li>Books you add to your shelves (Want, Reading, Finished), whether you own them,
+          and your favourites.</li>
+        <li>Your ratings and reviews.</li>
+        <li>Dates you started and finished books, and when you added them.</li>
+      </ul>
+
+      <h3>Feedback</h3>
+      <ul>
+        <li>When you send a report from the <a href="{% url 'feedback' %}">feedback page</a>, the
+          site stores your message, the page you reported, your browser type and the time.</li>
+      </ul>
+
+      <h3>Security data</h3>
+      <ul>
+        <li>When someone tries to log in, the site records the username, IP address, browser type
+          and time. This is used to block password-guessing attacks: after 5 wrong attempts,
+          logging in to that account from that address is paused for 15 minutes.</li>
+        <li>The hosting provider keeps standard server logs, which include IP addresses.</li>
+      </ul>
+
+      <h2>What we don&rsquo;t do</h2>
+      <ul>
+        <li>No advertising, tracking or analytics tools.</li>
+        <li>Your data is never sold or shared for marketing.</li>
+      </ul>
+
+      <h2>What other people can see</h2>
+      <ul>
+        <li>Public: your username, profile picture, ratings and reviews.</li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <p>The site uses only cookies it needs to work:</p>
+      <ul>
+        <li><code>sessionid</code> keeps you logged in.</li>
+        <li><code>csrftoken</code> protects forms against a type of attack.</li>
+        <li><code>messages</code> carries a short notice such as &ldquo;Profile saved.&rdquo; to the
+          next page, then disappears.</li>
+      </ul>
+      <p>There are no advertising or tracking cookies, so there&rsquo;s no cookie banner.</p>
+
+      <h2>Services the site relies on</h2>
+      <ul>
+        <li>PythonAnywhere hosts the website and the database.</li>
+        <li>Google Fonts provides the site&rsquo;s typefaces, so your browser connects to
+          Google&rsquo;s servers.</li>
+        <li>Goodreads provides the book cover images, so your browser loads them from
+          Goodreads&rsquo; servers.</li>
+      </ul>
+
+      <h2>Why we use your data</h2>
+      <ul>
+        <li>To provide the service you signed up for: your account and your reading diary.</li>
+        <li>To keep the site and your account secure: the login logs.</li>
+        <li>To fix bugs and improve the site: feedback reports.</li>
+      </ul>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Account data and feedback reports: until you delete your account.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>You can:</p>
+      <ul>
+        <li>Change or remove your data at any time in your <a href="{% url 'edit_profile' %}">profile settings</a>.</li>
+        <li>Delete your account. This permanently removes your profile, shelves, ratings,
+          reviews, feedback reports and profile picture.</li>
+        <li>Ask for a copy of your data, or ask any question about it, by writing to
+          <a href="mailto:sstefanak6@gmail.com">sstefanak6@gmail.com</a>.</li>
+        <li>Complain to the Slovak data protection authority (&Uacute;rad na ochranu osobn&yacute;ch
+          &uacute;dajov SR) if you think your data is mishandled.</li>
+      </ul>
+
+      <h2>Changes</h2>
+      <p>If this page changes, the date at the top will be updated.</p>
+
+    </article>
+  </div>
+</section>
+{% endblock %}

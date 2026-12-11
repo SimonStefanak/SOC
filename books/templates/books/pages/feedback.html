@@ -1,0 +1,70 @@
+{% extends "books/base.html" %}
+{% block title %}Feedback{% endblock %}
+
+{# Bug reports and ideas: views.feedback saves each one as a Report, read in the admin.
+   Logged-in only (@login_required), so there is no signed-out state here.
+   The field names (kind, message, page_url) must match forms.ReportForm. #}
+{% block content %}
+<section class="doc-page">
+  <div class="container">
+    <article class="doc">
+
+      <h1 class="doc__title">Feedback</h1>
+      <p class="doc__lead">Found a bug, or have an idea for the site? Tell me here. Every report
+        lands in one place and I read all of them.</p>
+
+      {% if sent %}
+      <div class="report__done" role="status">
+        <h2>Thanks &mdash; that&rsquo;s been sent</h2>
+        <p>If it needs a reply I&rsquo;ll write to the address on your account.</p>
+        <a class="btn-ghost" href="{% url 'feedback' %}">Send another</a>
+      </div>
+      {% else %}
+      <form class="report" id="report-form" method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+
+        <fieldset class="report__kind">
+          <legend>What is this about?</legend>
+          {# the message label and placeholder follow the type; see site.js #}
+          <div class="seg seg--radio">
+            <label><input type="radio" name="kind" value="bug"{% if kind == "bug" %} checked{% endif %}
+              data-label="What happened?"
+              data-hint="What you did, what you expected, and what happened instead.">Bug</label>
+            <label><input type="radio" name="kind" value="idea"{% if kind == "idea" %} checked{% endif %}
+              data-label="What&rsquo;s your idea?"
+              data-hint="What you&rsquo;d like the site to do, and why it would help.">Idea</label>
+            <label><input type="radio" name="kind" value="other"{% if kind == "other" %} checked{% endif %}
+              data-label="What&rsquo;s on your mind?"
+              data-hint="Anything else you want to tell me.">Other</label>
+          </div>
+        </fieldset>
+
+        {# shown for bugs only; without JavaScript it simply stays visible #}
+        <div class="field" id="report-where"{% if kind != "bug" %} hidden{% endif %}>
+          <label for="page-url">Which page? <span class="field__optional">(optional)</span></label>
+          <input type="url" id="page-url" name="page_url" maxlength="200"
+                 value="{{ form.page_url.value|default_if_none:'' }}"
+                 placeholder="https://booklog.sk/book/123"
+                 {% if form.page_url.errors %}aria-invalid="true" aria-describedby="page-url-error"{% endif %}>
+          {% if form.page_url.errors %}<p class="field__error" id="page-url-error">{{ form.page_url.errors|join:" " }}</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="report-message" id="report-label">{% if kind == "idea" %}What&rsquo;s your idea?{% elif kind == "other" %}What&rsquo;s on your mind?{% else %}What happened?{% endif %}</label>
+          <textarea id="report-message" name="message" maxlength="2000" required
+            aria-describedby="report-count{% if form.message.errors %} report-message-error{% endif %}"
+            {% if form.message.errors %}aria-invalid="true"{% endif %}
+            placeholder="What you did, what you expected, and what happened instead.">{{ form.message.value|default_if_none:'' }}</textarea>
+          {% if form.message.errors %}<p class="field__error" id="report-message-error">{{ form.message.errors|join:" " }}</p>{% endif %}
+          <p class="char-count" id="report-count" data-count-for="report-message"></p>
+        </div>
+
+        <button type="submit" class="btn-gold report__send">Send report</button>
+      </form>
+      {% endif %}
+
+    </article>
+  </div>
+</section>
+{% endblock %}

@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Book, UserBook
+from .models import Book, Report, UserBook
 
 User = get_user_model()
 
@@ -304,17 +304,27 @@ class BookGraphImportTests(TestCase):
              "original_publication_year": "2010", "media_type": "book"},
             {"work_id": "500", "best_book_id": "55", "ratings_count": "10", "ratings_sum": "40",
              "original_publication_year": "2011", "media_type": "book"},  # too few ratings
+            {"work_id": "600", "best_book_id": "66", "ratings_count": "5000", "ratings_sum": "20000",
+             "original_publication_year": "2005", "media_type": "book"},  # only exists in Arabic
         ])
         shelves = [{"name": "fantasy", "count": "50"}, {"name": "to-read", "count": "900"}, {"name": "ya", "count": "20"}]
         self.write(self.dir, "books", [
-            {"book_id": "11", "title": "New Title", "authors": [{"author_id": "7", "role": ""}],
+            {"book_id": "11", "work_id": "100", "language_code": "eng", "ratings_count": "900",
+             "title": "New Title", "authors": [{"author_id": "7", "role": ""}],
              "description": "Line one\nLine two", "isbn": "0439023483", "isbn13": "",
              "image_url": "https://images.gr-assets.com/books/123m/11.jpg", "popular_shelves": shelves},
-            {"book_id": "44", "title": "Second Book (The Saga, #2)",
+            # a Spanish edition of work 100 with MORE ratings: not English, so it must not win
+            {"book_id": "12", "work_id": "100", "language_code": "spa", "ratings_count": "5000",
+             "title": "Nuevo titulo", "authors": [{"author_id": "7", "role": ""}], "popular_shelves": []},
+            # no language given, Latin title: counts as English
+            {"book_id": "44", "work_id": "400", "language_code": "", "ratings_count": "10",
+             "title": "Second Book (The Saga, #2)",
              "authors": [{"author_id": "9", "role": "Illustrator"}, {"author_id": "8", "role": ""}],
              "description": "", "isbn": "", "isbn13": "",
              "image_url": "https://s.gr-assets.com/assets/nophoto/book/111x148.png", "popular_shelves": []},
-            {"book_id": "55", "title": "Obscure", "authors": [], "popular_shelves": []},
+            {"book_id": "55", "work_id": "500", "title": "Obscure", "authors": [], "popular_shelves": []},
+            {"book_id": "66", "work_id": "600", "language_code": "", "ratings_count": "4000",
+             "title": "\u0643\u062a\u0627\u0628", "authors": [{"author_id": "7", "role": ""}], "popular_shelves": []},
             # another edition of work 400, with a real cover -> used for "Second Book"
             {"book_id": "46", "work_id": "400", "ratings_count": "5", "title": "Second Book",
              "image_url": "https://images.gr-assets.com/books/999m/46.jpg", "popular_shelves": []},
@@ -338,6 +348,7 @@ class BookGraphImportTests(TestCase):
         self.assertTrue(Book.objects.filter(pk=self.gone.pk).exists())       # shelved: kept
         self.assertFalse(Book.objects.filter(pk=self.unused.pk).exists())    # unused: deleted
         self.assertFalse(Book.objects.filter(title="Obscure").exists())      # under 1000 ratings
+        self.assertFalse(Book.objects.filter(goodreads_work_id=600).exists())  # no English edition
 
         second = Book.objects.get(goodreads_work_id=400)
         self.assertEqual((second.title, second.author), ("Second Book", "Ben Writer"))  # not the illustrator
@@ -418,3 +429,78 @@ class ClientIpTests(TestCase):
     def test_behind_one_proxy_the_entry_it_added_is_used(self):
         # the visitor wrote "1.2.3.4"; our proxy appended the real address
         self.assertEqual(self.ip("10.0.0.1", "1.2.3.4, 203.0.113.5"), "203.0.113.5")
+
+
+class DataSourcesPageTests(TestCase):
+    def test_page_shows_and_footer_links_to_it(self):
+        response = self.client.get(reverse("data_sources"))
+        self.assertContains(response, "UCSD Goodreads Book Graph")
+        self.assertContains(response, "Fine-Grained Spoiler")   # the citations the licence asks for
+        self.assertContains(response, f'href="{reverse("data_sources")}" aria-current="page"')
+
+
+class PrivacyPageTests(TestCase):
+    def test_page_shows_and_is_linked_from_footer_and_data_sources(self):
+        response = self.client.get(reverse("privacy"))
+        self.assertContains(response, "What we store")
+        self.assertContains(response, f'href="{reverse("privacy")}" aria-current="page"')
+        self.assertContains(self.client.get(reverse("data_sources")), f'<a href="{reverse("privacy")}">Privacy page</a>')
+
+
+class FeedbackTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.url = reverse("feedback")
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f"{reverse('login')}?next={self.url}", fetch_redirect_response=False)
+
+    def test_bug_report_is_saved_with_user_and_browser(self):
+        response = self.client.post(self.url, {
+            "kind": "bug", "message": "The cover\r\nis missing.", "page_url": "https://booklog.sk/book/1/",
+        }, HTTP_USER_AGENT="TestBrowser/1.0")
+        self.assertRedirects(response, f"{self.url}?sent=1")
+        report = Report.objects.get()
+        self.assertEqual((report.user, report.kind, report.page_url), (self.user, "bug", "https://booklog.sk/book/1/"))
+        self.assertEqual(report.message, "The cover\nis missing.")
+        self.assertEqual(report.user_agent, "TestBrowser/1.0")
+        self.assertContains(self.client.get(response.url), "that&rsquo;s been sent")
+
+    def test_idea_drops_the_page_even_if_it_is_invalid(self):
+        self.client.post(self.url, {"kind": "idea", "message": "Dark mode", "page_url": "not a url"})
+        self.assertEqual(Report.objects.get().page_url, "")
+
+    def test_line_breaks_count_as_one_character(self):
+        # 1000 line breaks: 2000 characters in the browser, 2999 as sent (\r\n)
+        text = ("a\r\n" * 1000).rstrip()
+        self.client.post(self.url, {"kind": "other", "message": text})
+        self.assertEqual(Report.objects.count(), 1)
+
+    def test_empty_and_too_long_messages_are_refused(self):
+        self.assertContains(self.client.post(self.url, {"kind": "bug", "message": "   "}), "aria-invalid")
+        self.client.post(self.url, {"kind": "bug", "message": "x" * 2001})
+        self.assertEqual(Report.objects.count(), 0)
+
+    def test_daily_limit(self):
+        for _ in range(10):
+            Report.objects.create(user=self.user, message="hi")
+        response = self.client.post(self.url, {"kind": "bug", "message": "one more"})
+        self.assertContains(response, "a lot of reports today")
+        self.assertEqual(Report.objects.count(), 10)
+
+    def test_footer_link_prefills_the_page(self):
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, f'href="{self.url}?from=%2F"')
+        response = self.client.get(self.url, {"from": "/book/7/"})
+        self.assertContains(response, 'value="http://testserver/book/7/"')
+        # another site's address is ignored
+        response = self.client.get(self.url, {"from": "//evil.example/"})
+        self.assertNotContains(response, "evil.example")
+
+    def test_reports_go_with_the_account(self):
+        Report.objects.create(user=self.user, message="hi")
+        self.user.delete()
+        self.assertEqual(Report.objects.count(), 0)

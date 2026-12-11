@@ -1330,6 +1330,110 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .btn-danger:hover { background: var(--danger); color: var(--white); }
 
 /* =========================================================
+   Text pages (data sources, privacy; later about)
+   One slate page; the text runs the full width of the content column.
+   ========================================================= */
+.doc-page { flex: 1; background: var(--bg-hero); padding: 56px 0 80px; }
+
+.doc__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-strong);
+}
+.doc__lead { margin: 16px 0 0; font-size: var(--fs-ctl); line-height: 26px; color: var(--text-strong); }
+
+.doc h2 {
+  margin: 40px 0 0;
+  font-size: var(--fs-section);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-strong);
+}
+.doc p { margin: 14px 0 0; font-size: var(--fs-ctl); line-height: 26px; color: var(--text); }
+.doc h2 + p { margin-top: 12px; }
+.doc h3 { margin: 26px 0 0; font-size: var(--fs-ctl); font-weight: 700; line-height: 1.3; color: var(--text-strong); }
+.doc ul { margin: 10px 0 0; padding-left: 22px; font-size: var(--fs-ctl); line-height: 26px; color: var(--text); }
+.doc li + li { margin-top: 6px; }
+.doc code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; color: var(--text-strong); }
+.doc__updated { margin: 12px 0 0; font-size: var(--fs-body); line-height: 23px; color: var(--text-muted); }
+.doc .doc__updated + .doc__lead { margin-top: 12px; }
+
+.doc a { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; }
+.doc a:hover { color: var(--text-strong); }
+
+/* the two papers to cite */
+.doc__cites { margin: 12px 0 0; padding-left: 22px; font-size: var(--fs-body); line-height: 23px; color: var(--text-muted); }
+.doc__cites li + li { margin-top: 8px; }
+.doc__cites cite { color: var(--text); }
+.doc .doc__meta { font-size: var(--fs-body); line-height: 23px; color: var(--text-muted); }
+
+/* "Catalog ratings" vs "booklog.sk ratings": term and definition run on one line */
+.doc__defs { margin: 14px 0 0; font-size: var(--fs-ctl); line-height: 26px; color: var(--text); }
+.doc__defs > div + div { margin-top: 12px; }
+.doc__defs dt { display: inline; font-weight: 700; color: var(--text-strong); }
+.doc__defs dd { display: inline; margin: 0; }
+
+/* =========================================================
+   Feedback / bug report
+   ========================================================= */
+
+.report { width: min(457px, 100%); margin-top: 30px; }
+.report fieldset { margin: 0 0 20px; padding: 0; border: 0; }
+.report legend { padding: 0; margin-bottom: 7px; font-size: var(--fs-xs); font-weight: 700; line-height: 15px; color: var(--text-strong); }
+.report .field label { margin-bottom: 0; }
+.field__optional { font-weight: 400; color: var(--text-muted); }
+
+/* segmented control (Bug / Idea / Other), driven by real radios so it works without JS */
+.seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-lg); background: var(--coal); }
+.seg > * {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
+}
+.seg > *:hover { color: var(--text-strong); }
+.seg--radio input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg--radio label:has(input:checked) { background: var(--mist); color: var(--gold-ink); font-weight: 600; }
+.seg--radio label:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.field textarea {
+  display: block;
+  width: 100%;
+  height: 140px;
+  margin-top: 7px;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--mist);
+  color: #0d0d0e;
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: 18px;
+  resize: vertical;
+}
+.field textarea::placeholder { color: var(--hint); opacity: 1; }
+.field textarea[aria-invalid="true"] { box-shadow: 0 0 0 2px #ff8a80; }
+/* the counter is a <p>, so it has to win over the text page's paragraph rule */
+.doc .report .char-count { margin: 6px 0 0; font-size: var(--fs-xs); line-height: 14px; color: var(--text-muted); }
+.doc .report .char-count.is-near { color: var(--gold); }
+.doc .report .char-count.is-full { color: var(--danger); }
+.report__send { margin-top: 20px; }
+
+.report__done { width: min(457px, 100%); margin-top: 30px; padding: 20px; border-radius: var(--radius-lg); background: var(--coal); }
+.doc .report__done h2 { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 20px; color: var(--text-strong); }
+.doc .report__done p { margin: 6px 0 16px; font-size: var(--fs-md); line-height: 20px; color: var(--text); }
+
+/* =========================================================
    Error pages (404, 500)
    Measured from the Figma frames "404 - Page not found" and "500 - Server error".
    ========================================================= */
@@ -1394,6 +1498,15 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   body { padding-bottom: calc(69px + env(safe-area-inset-bottom, 0px)); }
   /* the 500 page has no tab bar, so it needs no room for one */
   body.no-tabbar { padding-bottom: 0; }
+
+  /* ---- feedback ---- */
+  .report,
+  .report__done { width: 100%; }
+
+  /* ---- text pages ---- */
+  .doc-page { padding: 28px 0 40px; }
+  .doc__title { font-size: 34px; }
+  .doc h2 { margin-top: 32px; }
 
   /* ---- error pages (no phone mockup yet) ---- */
   .error-page { padding: 40px 0; }
@@ -1561,7 +1674,16 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .filters__reset { order: 1; flex-basis: 100%; margin: 2px 0 0; text-align: right; }
   .filters__group,
   .filters__group--wide { width: auto; flex: 1 1 150px; }
-  .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+  /* three smaller cards per row: tighter padding, smaller text and a compact button */
+  .shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+  .shelf-grid .tbr-card { padding: 6px; border-radius: var(--radius-lg); }
+  .shelf-grid .tbr-card__cover { border-radius: 4px; }
+  .shelf-grid .tbr-card__title { margin-top: 7px; font-size: var(--fs-sm); line-height: 16px; }
+  .shelf-grid .tbr-card__author,
+  .shelf-grid .tbr-card__added { font-size: 11px; line-height: 14px; }
+  .shelf-grid .tbr-card__stars { --size: 12px; }
+  .shelf-grid .tbr-card__action { margin-top: 6px; }
+  .shelf-grid .tbr-card__action .btn-gold { height: auto; min-height: 32px; padding: 6px 4px; border-radius: var(--radius-sm); font-size: var(--fs-xs); line-height: 1.2; text-align: center; }
 
   /* ---- search ---- */
   .search-hero { padding: var(--space-6) 0 var(--space-5); }

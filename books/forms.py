@@ -3,7 +3,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
 
 from .avatars import make_avatar
-from .models import UserBook
+from .models import Report, UserBook
 
 
 class ShelfForm(forms.ModelForm):
@@ -135,3 +135,33 @@ class DeleteAccountForm(forms.Form):
         if not password_is_right(self.request, self.user, password):
             raise forms.ValidationError("That password isn't right.")
         return password
+
+
+class ReportForm(forms.ModelForm):
+    """The Feedback page. The user and browser are added by the view, not the form."""
+
+    # Declared here rather than taken from the model so the length check runs after
+    # line breaks are counted as one character (see clean_review); the model's own
+    # max_length would count \r\n as two and refuse a message the browser allowed.
+    message = forms.CharField(widget=forms.Textarea)
+
+    class Meta:
+        model = Report
+        fields = ["kind", "message", "page_url"]
+
+    def clean_message(self):
+        text = (self.cleaned_data.get("message") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not text:
+            raise forms.ValidationError("Write a few words first.")
+        limit = Report.MESSAGE_MAX_LENGTH
+        if len(text) > limit:
+            raise forms.ValidationError(f"Reports can be up to {limit} characters (this one has {len(text)}).")
+        return text
+
+    def clean(self):
+        cleaned = super().clean()
+        # "Which page?" is hidden unless the report is a bug, so drop whatever it held
+        if cleaned.get("kind") != Report.Kind.BUG:
+            cleaned["page_url"] = ""
+            self.errors.pop("page_url", None)
+        return cleaned

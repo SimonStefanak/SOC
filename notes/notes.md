@@ -576,3 +576,84 @@ Deleting a database row does not delete the file it points to, so this is handle
 - 5 wrong "current password" entries on Edit profile also lock, and the password stays unchanged.
 - Registering still logs you in.
 - `client_ip` ignores a fake `X-Forwarded-For` when there is no proxy, and picks the right entry behind one.
+
+## 11 Dec 2026 · English editions first
+*Prompt:* make English the first condition when picking books, then popularity.
+- **Before:** each book used the edition Goodreads shows by default. For about 2,400 books that was a translation (mostly Arabic or Japanese).
+- **Now:** `import_book_graph` looks at *every* edition of each popular work and picks one:
+  1. **It must be English.** Either it is marked English (`eng`, `en-US`, `en-GB`...), or it has no language code but a Latin-script title. Many English editions, even main ones, have no code. Function `edition_rank()`; the Latin check is `is_latin()`, which allows accents.
+  2. **Then the most-rated English edition wins.** If two editions tie, Goodreads' default edition wins, then the one actually marked English.
+  3. **A work with no English edition is left out** (unless it is on somebody's shelf, then it is kept).
+- The **cover fallback** also prefers English editions, so an English book never gets a translation's cover.
+- **Result:** 85,825 books (64,978 marked English, 20,847 English by title), 2,394 non-English works removed, shelves untouched. A run now takes about 6 minutes, because every edition of a wanted work is parsed, not only the default one.
+- Backup from before this run: `data/db-backup-before-english-first.sqlite3`.
+- The import test was extended: a more-rated Spanish edition must lose to the English one, and an Arabic-only book must be left out.
+
+## 11 Dec 2026 · Data sources page
+*Prompt:* add the Data sources page from the mockup, with the desktop text running edge to edge.
+- New page at `/data-sources/` (`templates/books/pages/data_sources.html`), served by Django's ready-made `TemplateView` straight from `urls.py`. It needs no view function because it has no data.
+- The "Data sources" link in the footer now goes there and is marked `aria-current` on the page itself.
+- **Content from the mockup:**
+  - the dataset, with the two citations its licence asks for,
+  - the two kinds of ratings,
+  - covers, community content, fonts,
+  - a corrections e-mail.
+- One wording change in the content: "at least 1,000 ratings **and an English edition**, about **86,000**" (after the English-first change).
+- **Edge to edge:** the mockup limited the text to 640px (`.doc { width: min(640px, 100%) }`). That rule was left out, so on desktop the text fills the whole 1152px content column, from the logo's edge to the avatar's.
+- The `.doc*` styles were added to `style.css`, plus smaller phone sizes. New test: the page loads, shows the citations, and the footer link is marked current. 35 tests pass.
+
+## 11 Dec 2026 · Privacy page
+*Prompt:* add the Privacy page from the mockup, with the desktop text running edge to edge like Data sources.
+- **New page** at `/privacy/` (`templates/books/pages/privacy.html`), served the same way as Data sources: a `TemplateView` in `urls.py`, no view function.
+- **Links to it:**
+  - "Privacy" was added to the footer's Project column (marked `aria-current` on the page itself).
+  - The "Privacy page" link on Data sources now goes there instead of `#`.
+- **New text-page styles** from the mockup CSS: `h3` sub-headings, bullet lists, `code` (cookie names) and the grey "Last updated" line. As on Data sources, there is no 640px limit, so the text fills the content column on desktop.
+- **Small changes so the page matches what the site really does:**
+  - Shelf names are "Want, Reading, Finished", the labels the site uses (the mockup said "Want to read, Reading, Read").
+  - Login lockout: "logging in to **that account** from that address is paused", because axes locks the username + IP pair, not the whole IP.
+  - Cookies: added `messages`. Django's notice system ("Profile saved.") stores a short notice in a cookie until the next page shows it.
+  - "profile settings" links to Edit profile.
+  - "Last updated" is today, 11.12.2026.
+- New test: the page loads, the footer link is marked current, and Data sources links to it. 36 tests pass.
+
+## 11 Dec 2026 · Three cards per row on phones (Want, Finished, Liked)
+*Prompt:* on phones, make the cards on Want, Finished and Liked smaller so 3 fit in a row instead of 2.
+- In the phone block of `style.css`, `.shelf-grid` now has `repeat(3, minmax(0, 1fr))` with an 8px gap (was 2 columns, 12px).
+- **The card itself is scaled down to fit:**
+  - 6px padding,
+  - title 13px, author and date 11px,
+  - smaller rating stars (`--size: 12px`).
+- **The gold button** ("Start reading" / "Mark as finished") is shorter, with 12px text, and its label may wrap onto two lines on very narrow phones instead of overflowing.
+- All rules are scoped to `.shelf-grid`, so the profile and homepage cards, which share `.tbr-card`, are unchanged. Desktop is unchanged.
+
+## 11 Dec 2026 · Feedback page (bug reports and ideas)
+*Prompt:* build the feedback form from the mockup (`feedback.html`) and the back-end spec (`feedback_django.md`).
+
+### What the reader sees
+- New page at `/feedback/`, linked as "Feedback" in the footer's Project column. Logged-in only: a logged-out visitor is sent to the login page and comes back afterwards.
+- A Bug / Idea / Other switch. The question above the box and its placeholder change with the choice ("What happened?", "What's your idea?", "What's on your mind?").
+- "Which page?" shows for bugs only. **It starts filled in:** the footer link carries the page it was clicked on (`/feedback/?from=/book/12/`), so a bug report already knows where the reader was.
+- The message box uses the same "0 / 2,000" counter as the review boxes (gold near the limit, red at it), instead of the mockup's "2000 characters left", so the whole site counts the same way.
+- After sending, the form is replaced by "Thanks — that's been sent" with a "Send another" link.
+
+### How it is stored
+- **New model `Report`** (migration `0011_report`): user, kind (bug / idea / other), message (up to 2,000 characters), page_url, user_agent (browser type), created, handled.
+- `user` and `user_agent` are filled in by the view, never by the form, because anything the browser sends could be faked.
+- `on_delete=CASCADE`: deleting an account deletes its reports too, which keeps the privacy page's promise.
+- **The admin is the inbox:** newest first, filters for kind / handled / date, search by text or username, and a "handled" tick box right in the list. What the reader sent is read-only.
+
+### Safety details
+- **Line breaks count as one character.** Browsers count a line break as 1 for `maxlength` but send it as 2 (`\r\n`), so the form normalises line breaks before checking the length (the same fix as the reviews). Otherwise a message the browser allowed could be refused.
+- **Daily limit:** at most 10 reports per account per 24 hours, so one account can't flood the inbox.
+- **POST / redirect / GET:** after saving, the page redirects to `?sent=1`, so reloading can't send the same report twice.
+- **`?from=` only accepts this site's own paths**; an address like `//evil.example/` is ignored.
+- A page address typed while "Bug" was picked is dropped if the report is then sent as an Idea or Other (even an invalid one won't block sending).
+
+### Privacy page
+- New "Feedback" heading under "What we store": message, reported page, browser type and time.
+- "Why we use your data": to fix bugs and improve the site.
+- "How long we keep it" and "Delete your account" now mention feedback reports.
+
+### Tests
+- 8 new tests: login required; a report saves with the user and browser; Idea drops the page; line breaks count as one; empty and too-long messages are refused; the daily limit; the footer link prefill (and that another site's address is ignored); reports are deleted with the account. **44 tests pass.**
