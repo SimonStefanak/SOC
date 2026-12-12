@@ -10,7 +10,7 @@ How it works, in three steps:
 """
 from collections import Counter, defaultdict
 
-from django.db.models import Case, F, FloatField, Q, Sum, Value, When
+from django.db.models import Case, FloatField, Q, Sum, Value, When
 
 from .models import Book, BookGenre, UserBook
 
@@ -65,46 +65,83 @@ def reader_taste(user):
     return {"genres": shares(genres, TOP_GENRES), "decades": shares(decades, TOP_DECADES)}
 
 
+def _candidates(taste, count):
+    """The `count` best-scored well-known books for this taste, best first, as
+    (book_id, author, series_id). This is the slow part, so it is cached by taste: it only
+    changes when the reader likes or rates a book, not when they shelve one.
+
+    Two small queries that SQLite answers from indexes alone, so the big rows with
+    descriptions are never opened (about 0.2 s instead of 0.7 s, or 4 s with a cold disk):
+    the well-known books' year/popularity/author/series (book_pick_ix), and each one's genre
+    points (BookGenre). The decade bonus and the ordering are then done here."""
+    genre_shares, decade_shares = taste["genres"], taste["decades"]
+
+    well_known = Book.objects.filter(goodreads_ratings_count__gte=MIN_RATINGS)
+    info = {book_id: (year, ratings, author, series_id) for book_id, year, ratings, author, series_id
+            in well_known.values_list("id", "original_publication_year", "goodreads_ratings_count",
+                                      "author", "series_id")}
+
+    # Points for each of the reader's genres the book has (shares add up to 1 at most)
+    genre_score = Sum(Case(
+        *[When(genre_id=g, then=Value(share)) for g, share in genre_shares.items()],
+        default=Value(0.0), output_field=FloatField(),
+    ))
+    genre_points = dict(BookGenre.objects
+                        .filter(genre_id__in=genre_shares, book_id__in=well_known.values("id"))
+                        .order_by().values("book_id").annotate(points=genre_score)
+                        .values_list("book_id", "points"))
+
+    def score(book_id):
+        year = info[book_id][0]
+        # a smaller bonus for a matching decade
+        decade = decade_shares.get(year // 10 * 10, 0) * DECADE_WEIGHT if year is not None else 0
+        return genre_points[book_id] + decade
+
+    best = sorted(genre_points, key=lambda book_id: (-score(book_id), -info[book_id][1]))[:count]
+    return [(book_id, info[book_id][2], info[book_id][3]) for book_id in best]
+
+
+def _pick(candidates, shelved, limit):
+    """Best first, skipping shelved books, at most PER_AUTHOR per author and PER_SERIES per series."""
+    picked, per_author, per_series = [], defaultdict(int), defaultdict(int)
+    for book_id, author, series_id in candidates:
+        if book_id in shelved:
+            continue
+        if per_author[author] >= PER_AUTHOR:
+            continue
+        if series_id and per_series[series_id] >= PER_SERIES:
+            continue
+        per_author[author] += 1
+        if series_id:
+            per_series[series_id] += 1
+        picked.append(book_id)
+        if len(picked) == limit:
+            break
+    return picked
+
+
+def _as_books(ids):
+    books = Book.objects.in_bulk(ids)
+    return [books[book_id] for book_id in ids if book_id in books]
+
+
+def _shelved(user):
+    return set(UserBook.objects.filter(user=user).values_list("book_id", flat=True))
+
+
+def _room(shelved):
+    """Shelved books are skipped after the query, so fetch that many extra candidates
+    (rounded up to a hundred, so the cache key doesn't change with every book)."""
+    return CANDIDATES + -(-len(shelved) // 100) * 100
+
+
 def recommended_for(user, limit=12):
     """Up to `limit` books for this reader, or None if their taste isn't known yet."""
     taste = reader_taste(user)
     if taste is None:
         return None
-    genre_shares, decade_shares = taste["genres"], taste["decades"]
-
-    # Points for each of the reader's genres the book has (shares add up to 1 at most)
-    genre_score = Sum(Case(
-        *[When(bookgenre__genre_id=g, then=Value(share)) for g, share in genre_shares.items()],
-        default=Value(0.0), output_field=FloatField(),
-    ))
-    # A smaller bonus for a matching decade
-    decade_score = Case(
-        *[When(original_publication_year__gte=d, original_publication_year__lt=d + 10,
-               then=Value(share * DECADE_WEIGHT)) for d, share in decade_shares.items()],
-        default=Value(0.0), output_field=FloatField(),
-    )
-
-    shelved = UserBook.objects.filter(user=user).values("book_id")
-    candidates = (Book.objects
-                  .filter(bookgenre__genre_id__in=genre_shares, goodreads_ratings_count__gte=MIN_RATINGS)
-                  .exclude(id__in=shelved)
-                  .annotate(genre_score=genre_score)
-                  .annotate(score=F("genre_score") + decade_score)
-                  .order_by("-score", "-goodreads_ratings_count")[:CANDIDATES])
-
-    picked, per_author, per_series = [], defaultdict(int), defaultdict(int)
-    for book in candidates:
-        if per_author[book.author] >= PER_AUTHOR:
-            continue
-        if book.series_id and per_series[book.series_id] >= PER_SERIES:
-            continue
-        per_author[book.author] += 1
-        if book.series_id:
-            per_series[book.series_id] += 1
-        picked.append(book)
-        if len(picked) == limit:
-            break
-    return picked
+    shelved = _shelved(user)
+    return _as_books(_pick(_candidates(taste, _room(shelved)), shelved, limit))
 
 
 CACHE_SECONDS = 60 * 60 * 24
@@ -112,17 +149,25 @@ PAGE_LENGTH = 48          # books on the Recommended for you page (the home row 
 
 
 def cached_recommendations(user, limit=PAGE_LENGTH):
-    """recommended_for(), kept in the cache because the query takes a few seconds.
-    The key includes how many books the reader has shelved and when they last changed
-    one, so liking, rating or shelving a book gives a fresh list on the next visit."""
-    from django.core.cache import cache
-    from django.db.models import Count, Max
+    """recommended_for(), with the slow candidate query kept in the cache.
+    The key is the reader's taste itself (rounded), so:
+    - shelving a book needs no new query, the book is just skipped from the cached candidates;
+    - liking or rating a book changes the taste, so the next visit gets a fresh list;
+    - two readers with the same taste share one cache entry."""
+    import hashlib
 
-    shelf = UserBook.objects.filter(user=user).aggregate(n=Count("id"), last=Max("updated_at"))
-    stamp = shelf["last"].timestamp() if shelf["last"] else 0
-    key = f"recommend:{user.pk}:{shelf['n']}:{stamp}:{limit}"
-    books = cache.get(key)
-    if books is None:
-        books = recommended_for(user, limit) or []
-        cache.set(key, books, CACHE_SECONDS)
-    return books
+    from django.core.cache import cache
+
+    taste = reader_taste(user)
+    if taste is None:
+        return []
+    shelved = _shelved(user)
+    room = _room(shelved)
+    fingerprint = repr((sorted((g, round(w, 4)) for g, w in taste["genres"].items()),
+                        sorted((d, round(w, 4)) for d, w in taste["decades"].items()), room))
+    key = "recommend:" + hashlib.md5(fingerprint.encode()).hexdigest()
+    candidates = cache.get(key)
+    if candidates is None:
+        candidates = _candidates(taste, room)
+        cache.set(key, candidates, CACHE_SECONDS)
+    return _as_books(_pick(candidates, shelved, limit))

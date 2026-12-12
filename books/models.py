@@ -77,6 +77,12 @@ class Book(models.Model):
             # Search reads only this small index, not the big rows with descriptions:
             # about 25 ms instead of 200 ms for a search over every book
             models.Index(fields=["search_text", "goodreads_ratings_count"], name="book_search_ix"),
+            # Recommendations and the Top 100 read only these columns of well-known books;
+            # with them all in one index SQLite never opens the big rows (0.7 s -> 0.25 s).
+            # Not led by goodreads_ratings_count: then SQLite would sort searches with this index
+            # instead of book_search_ix and open every row to read search_text (80 ms -> 800 ms).
+            models.Index(fields=["original_publication_year", "goodreads_avg_rating", "goodreads_ratings_count",
+                                 "series_id", "series_position", "author", "title"], name="book_pick_ix"),
         ]
 
     def save(self, *args, **kwargs):

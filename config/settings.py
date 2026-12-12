@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -134,6 +135,22 @@ DATABASES = {
     }
 }
 
+
+# Cache: the Top 100 and genre lists take a few seconds to work out, so they are kept for a day.
+# A file cache (in .cache/) survives restarts and is shared by every server process; Django's
+# default memory cache was emptied on every reload, so the first visitor after it waited.
+# Tests get their own memory cache, so they never mix test books into the real site's lists.
+if "test" in sys.argv:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": BASE_DIR / ".cache",
+            "TIMEOUT": 24 * 60 * 60,
+            "OPTIONS": {"MAX_ENTRIES": 5000},
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

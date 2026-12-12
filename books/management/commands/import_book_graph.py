@@ -39,6 +39,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils.text import slugify
 
+from books import rankings
 from books.search import rebuild_search_text
 from books.models import Book, BookGenre, Genre, Series, UserBook
 
@@ -344,6 +345,7 @@ class Command(BaseCommand):
             f"kept {len(kept_old_ids)} shelved books that are not in the new data.\n"
             f"{len(links)} book-genre links, {Series.objects.count()} series.")
         rebuild_search_text()     # bulk inserts skip Book.save(), which normally fills it
+        rankings.refresh()        # the cached Top 100 and genre lists, with the new books
         self.stdout.write(self.style.SUCCESS("Import finished."))
 
     def backfill_goodbooks_work_ids(self):

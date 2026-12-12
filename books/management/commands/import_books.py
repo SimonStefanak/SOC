@@ -20,6 +20,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.text import slugify
 
+from books import rankings
 from books.search import rebuild_search_text
 from books.models import Book, BookGenre, Genre, Series
 
@@ -235,4 +236,5 @@ class Command(BaseCommand):
         self.stdout.write(f"{len(missing_isbn)} books have no valid ISBN (list in {report.name})")
 
         rebuild_search_text()     # bulk inserts skip Book.save(), which normally fills it
+        rankings.refresh()        # the cached Top 100 and genre lists, with the new books
         self.stdout.write(self.style.SUCCESS("Import finished."))

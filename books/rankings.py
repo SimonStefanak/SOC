@@ -22,7 +22,8 @@ On top of that, four corrections against bias in the Goodreads data:
 4. One author everywhere. At most PER_AUTHOR books per author in a list.
 
 The lists only change when the catalogue is re-imported, so each one is worked out once and
-kept in Django's cache for a day. After an import, Reload the web app (or clear the cache).
+kept in Django's cache (a file cache, so it survives restarts). The import
+commands call refresh() at the end, so new books show up in the lists straight away.
 """
 import re
 from collections import defaultdict
@@ -35,7 +36,7 @@ M_RATINGS = 50_000         # m: trust threshold in number of ratings
 PER_AUTHOR = 2             # most books by one author in a list
 TOP_LENGTH = 100
 GENRE_LIST_LENGTH = 100    # a Top 100 for every genre
-CACHE_SECONDS = 24 * 60 * 60
+CACHE_SECONDS = 30 * 24 * 60 * 60   # imports call refresh(), so the lists can be kept long
 
 # Genres that share many books but shouldn't share list places: a book shelved under both goes
 # only to the list of the genre more readers shelved it under (BookGenre.tag_count), e.g.
@@ -208,6 +209,11 @@ def _apply_exclusive_genres(shelved):
             for g in present:
                 if genre_counts[g] < strongest:
                     del genre_counts[g]
+
+
+def refresh():
+    """Work the lists out again and replace the cached ones (after an import)."""
+    _build_all()
 
 
 def top_100():

@@ -11,3 +11,4 @@ media/
 *.zip
 *.sqlite3*
 notes/
+.cache/

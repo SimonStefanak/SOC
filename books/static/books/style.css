@@ -2101,3 +2101,48 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .months__long { display: none; }
   .months__short { display: inline; }
 }
+
+/* =========================================================
+   Form cards: every form page (log in, create account, feedback, add a missing book and
+   each block of edit profile) sits in a card with a thin border, so it reads as one unit.
+   The inputs are light, so they stay clear on the grey card; things that were grey
+   themselves (switch, theme tiles, drop zone, "sent" boxes) go dark inside a card.
+   ========================================================= */
+.auth__form,
+.doc--card,
+.add,
+.settings__card,
+.settings__form,
+.danger {
+  padding: 32px 36px 36px;
+  border: 1px solid rgb(215 222 223 / 0.16);
+  border-radius: 20px;
+  background: var(--slate);
+}
+.auth__form { width: min(440px, 100vw - 2 * var(--gutter)); }
+.add { width: min(800px, 100% - 2 * var(--gutter)); }
+
+/* edit profile: one card per block, all the same width, stacked with even gaps */
+.settings__head,
+.settings__card,
+.settings__form,
+.danger { width: min(560px, 100%); }
+.settings__card,
+.settings__form { margin-bottom: 20px; padding: 24px 28px 28px; }
+.settings__card .settings__pic-hint { margin-bottom: 0; }
+.settings__logout { margin: 4px 0 0; }
+.danger { margin-top: 20px; padding: 24px 28px 28px; border-color: rgb(229 72 77 / 0.55); }
+
+.settings__form .theme-card,
+.add .drop,
+.add .report__done { background: var(--coal); }
+.add .drop.is-over { background: var(--neutral); }
+
+@media (max-width: 760px) {
+  .auth__form,
+  .doc--card,
+  .add { padding: 24px 20px 28px; border-radius: var(--radius-xl); }
+  .settings__card,
+  .settings__form,
+  .danger { padding: 20px 18px 22px; border-radius: var(--radius-xl); }
+}

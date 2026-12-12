@@ -922,9 +922,32 @@ class RecommendTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "Recommended for you")
         self.assertContains(response, "Unread fantasy")
-        # shelving a recommended book changes the cache key, so it drops out next time
+        # shelving a recommended book drops it out next time, without a new candidate query
         UserBook.objects.create(user=self.user, book=self.fantasy_new, status=UserBook.Status.TO_READ)
-        self.assertNotContains(self.client.get(reverse("home")), "Unread fantasy")
+        from unittest import mock
+
+        from . import recommend
+        with mock.patch.object(recommend, "_candidates", wraps=recommend._candidates) as query:
+            self.assertNotContains(self.client.get(reverse("home")), "Unread fantasy")
+        query.assert_not_called()
+
+    def test_new_taste_gets_fresh_list(self):
+        from .recommend import cached_recommendations
+        self.like_all()
+        self.assertNotIn(self.crime_new, cached_recommendations(self.user))
+        # liking crime books changes the taste (the cache key), so crime gets recommended
+        for i in range(4):
+            b = Book.objects.create(title=f"Crime {i}", author=f"Crime author {i}", goodreads_work_id=500 + i,
+                                    original_publication_year=2005, goodreads_ratings_count=10_000)
+            BookGenre.objects.create(book=b, genre=self.crime, tag_count=100)
+            UserBook.objects.create(user=self.user, book=b, status=UserBook.Status.READ, favorite=True)
+        self.assertIn(self.crime_new, cached_recommendations(self.user))
+
+    def test_cached_matches_uncached(self):
+        from .recommend import cached_recommendations, recommended_for
+        self.like_all()
+        self.assertEqual(cached_recommendations(self.user, 12), recommended_for(self.user, 12))
+        self.assertEqual(cached_recommendations(self.user, 12), recommended_for(self.user, 12))   # from the cache
 
     def test_recommended_list_card_and_page(self):
         self.like_all()
