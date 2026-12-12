@@ -14,12 +14,64 @@
 
     <div class="shelf-head">
       <h1 class="shelf-title">{{ title }}</h1>
-      <p class="shelf-count">{{ entries|length }} book{{ entries|length|pluralize }}</p>
+      <p class="shelf-count">
+        {% if filtered %}{{ entries|length }} of {{ total }} book{{ total|pluralize }}{% else %}{{ total }} book{{ total|pluralize }}{% endif %}
+      </p>
     </div>
     {% if intro %}
     <p class="list-intro">{{ intro }}{% if source_url %} <a class="link" href="{{ source_url }}"{% if not source_internal %} target="_blank" rel="noopener"{% endif %}>{{ source_label|default:"Source" }}&nbsp;→</a>{% endif %}</p>
     {% endif %}
     {% if footnote %}<p class="list-footnote">{{ footnote }}</p>{% endif %}
+
+    {% if total %}
+    <!-- Same filter bar as the shelf pages (site.js applies it on change). Only options
+         that some book in this list has are offered; each book keeps its place number. -->
+    <form class="filters" action="{{ request.path }}" method="get">
+      {% if customised %}<a class="filters__reset" href="{{ request.path }}">Reset filters</a>{% endif %}
+      <div class="filters__group">
+        <label class="filters__label sr-only" for="f-genre">Genre</label>
+        <select class="filters__select" id="f-genre" name="genre">
+          <option value="">All genres</option>
+          {% for genre in genres %}
+          <option value="{{ genre.slug }}"{% if selected.genre == genre.slug %} selected{% endif %}>{{ genre.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filters__group">
+        <label class="filters__label sr-only" for="f-era">Published</label>
+        <select class="filters__select" id="f-era" name="era">
+          <option value="">Published</option>
+          {% for value, label in eras %}
+          <option value="{{ value }}"{% if selected.era == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      {% if shelves %}
+      <div class="filters__group">
+        <label class="filters__label sr-only" for="f-shelf">Your shelves</label>
+        <select class="filters__select" id="f-shelf" name="shelf">
+          <option value="">Your shelves</option>
+          {% for value, label in shelves %}
+          <option value="{{ value }}"{% if selected.shelf == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="filters__group filters__group--wide">
+        <label class="filters__label sr-only" for="f-sort">Sort by</label>
+        <select class="filters__select" id="f-sort" name="sort">
+          {% for value, label in sorts %}
+          <option value="{{ value }}"{% if selected.sort == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <button type="submit" class="btn-gold filters__submit">Apply</button>
+    </form>
+    {% endif %}
 
     {% if entries %}
     <{{ ranked|yesno:"ol,ul" }} class="shelf-grid">
@@ -44,7 +96,7 @@
       {% endfor %}
     </{{ ranked|yesno:"ol,ul" }}>
     {% else %}
-    <p class="shelf-empty">No books in this list yet.</p>
+    <p class="shelf-empty">{% if filtered %}No books in this list match these filters.{% else %}No books in this list yet.{% endif %}</p>
     {% endif %}
 
   </div>

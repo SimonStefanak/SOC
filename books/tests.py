@@ -934,6 +934,7 @@ class RecommendTests(TestCase):
         page = self.client.get(reverse("recommended"))
         self.assertContains(page, "Unread fantasy")
         self.assertNotContains(page, "Unread crime")
+        self.assertContains(page, 'name="sort"')                 # the list filters
 
     def test_no_card_without_taste(self):
         self.assertNotContains(self.client.get(reverse("search")), reverse("recommended"))
@@ -944,3 +945,204 @@ class RecommendTests(TestCase):
     def test_discover_link_in_navbar(self):
         response = self.client.get(reverse("home"))
         self.assertContains(response, f'<a href="{reverse("search")}">Discover</a>', html=True)
+
+
+class ListFilterTests(TestCase):
+    """Filters on the list pages: genre, publication era, your shelves and sort."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.crime = Genre.objects.create(name="Crime", slug="crime")
+        self.poetry = Genre.objects.create(name="Poetry", slug="poetry")
+        self.list = BookList.objects.create(slug="mixed", title="Mixed", ranked=False)
+        specs = [("Old Crime", "Zed", 1850, self.crime, "3.90"), ("New Crime", "Amy", 2015, self.crime, "4.10"),
+                 ("Poems", "Bob", 1950, self.poetry, "4.50")]
+        self.books = []
+        for i, (title, author, year, genre, rating) in enumerate(specs, start=1):
+            b = Book.objects.create(title=title, author=author, goodreads_work_id=i, original_publication_year=year,
+                                    goodreads_avg_rating=Decimal(rating), goodreads_ratings_count=1000)
+            BookGenre.objects.create(book=b, genre=genre, tag_count=10)
+            BookListEntry.objects.create(book_list=self.list, position=i, title=title, author=author, book=b)
+            self.books.append(b)
+        BookListEntry.objects.create(book_list=self.list, position=4, title="Missing", author="Nobody")
+        self.url = reverse("book_list", args=["mixed"])
+
+    def titles(self, **params):
+        response = self.client.get(self.url, params)
+        return [e["title"] for e in response.context["entries"]], response
+
+    def test_only_present_options_are_offered(self):
+        _, response = self.titles()
+        self.assertEqual([g.slug for g in response.context["genres"]], ["crime", "poetry"])
+        self.assertEqual([v for v, _ in response.context["eras"]], ["2010", "1950", "1800"])
+        self.assertContains(response, "Your shelves")
+        self.assertNotContains(response, "Reset filters")
+
+    def test_genre_era_and_counts(self):
+        titles, response = self.titles(genre="crime")
+        self.assertCountEqual(titles, ["Old Crime", "New Crime"])
+        self.assertContains(response, "2 of 4 books")
+        self.assertContains(response, "Reset filters")
+        self.assertEqual(self.titles(era="1950")[0], ["Poems"])
+        self.assertEqual(self.titles(genre="crime", era="1950")[0], [])
+        self.assertEqual(len(self.titles(genre="nonsense")[0]), 4)      # unknown values are ignored
+
+    def test_shelf_filter(self):
+        UserBook.objects.create(user=self.user, book=self.books[0], status=UserBook.Status.READ)
+        self.assertEqual(self.titles(shelf="read")[0], ["Old Crime"])
+        self.assertCountEqual(self.titles(shelf="none")[0], ["New Crime", "Poems", "Missing"])
+        self.client.logout()
+        _, response = self.titles(shelf="read")
+        self.assertEqual(len(response.context["entries"]), 4)            # no shelf filter when logged out
+        self.assertNotContains(response, "Your shelves")
+
+    def test_sorts_keep_missing_books_last(self):
+        self.assertEqual(self.titles(sort="-rating")[0], ["Poems", "New Crime", "Old Crime", "Missing"])
+        self.assertEqual(self.titles(sort="year")[0], ["Old Crime", "Poems", "New Crime", "Missing"])
+        self.assertEqual(self.titles(sort="author")[0], ["New Crime", "Poems", "Missing", "Old Crime"])
+
+    def test_ranked_list_keeps_places_when_filtered(self):
+        self.list.ranked = True
+        self.list.save()
+        full = {e["title"]: e["position"] for e in self.client.get(self.url).context["entries"]}
+        filtered = self.client.get(self.url, {"genre": "poetry"}).context["entries"]
+        self.assertEqual([(e["title"], e["position"]) for e in filtered], [("Poems", full["Poems"])])
+
+    def test_every_list_page_has_filters(self):
+        Genre.objects.filter(pk=self.crime.pk).update(slug="crime")
+        # (Recommended too, once the reader has liked enough books: see RecommendTests)
+        for url in (reverse("top_100"), reverse("genre_list", args=["crime"]), self.url):
+            self.assertContains(self.client.get(url), 'name="sort"', msg_prefix=url)
+
+
+class SearchTests(TestCase):
+    """Search (search.py): accents, word starts, series, typo fixes and the suggestions."""
+
+    def setUp(self):
+        from . import search
+        search._vocab.clear()           # the typo dictionary is kept in memory between requests
+        stormlight = Series.objects.create(name="The Stormlight Archive")
+        self.kings = Book.objects.create(title="The Way of Kings", author="Brandon Sanderson",
+                                         series=stormlight, series_position="1", goodreads_ratings_count=500_000)
+        self.solitude = Book.objects.create(title="One Hundred Years of Solitude", author="Gabriel García Márquez",
+                                            goodreads_ratings_count=800_000, original_publication_year=1967)
+        self.hp = Book.objects.create(title="Harry Potter and the Sorcerer's Stone", author="J.K. Rowling",
+                                      goodreads_ratings_count=900_000)
+        self.chobits = Book.objects.create(title="Chobits, Vol. 1", author="CLAMP", goodreads_ratings_count=5_000)
+        self.hobbit = Book.objects.create(title="The Hobbit", author="J.R.R. Tolkien", goodreads_ratings_count=700_000)
+
+    def results(self, q, **extra):
+        response = self.client.get(reverse("search"), {"q": q, **extra})
+        return [b.title for b in response.context["page"].object_list], response
+
+    def test_search_text_is_filled_on_save(self):
+        self.assertEqual(self.solitude.search_text, " one hundred years of solitude gabriel garcia marquez")
+        self.assertIn("stormlight archive", self.kings.search_text)
+
+    def test_accents_dont_matter(self):
+        self.assertEqual(self.results("marquez")[0], ["One Hundred Years of Solitude"])
+        self.assertEqual(self.results("GARCÍA Márquez")[0], ["One Hundred Years of Solitude"])
+
+    def test_series_and_partial_words(self):
+        self.assertEqual(self.results("stormlight")[0], ["The Way of Kings"])
+        self.assertEqual(self.results("harr pott")[0], ["Harry Potter and the Sorcerer's Stone"])
+
+    def test_words_match_from_their_start(self):
+        # "hobit" is inside "chobits" but starts no word: it's a typo of "hobbit"
+        titles, response = self.results("hobit")
+        self.assertEqual(titles, ["The Hobbit"])
+        self.assertContains(response, "Showing results for <strong>hobbit</strong>")
+        self.assertContains(response, "exact=1")
+
+    def test_typos_are_fixed_only_when_nothing_matches(self):
+        self.assertEqual(self.results("hary poter")[0], ["Harry Potter and the Sorcerer's Stone"])
+        self.assertEqual(self.results("sandersen")[0], ["The Way of Kings"])
+        _, response = self.results("harry")
+        self.assertIsNone(response.context["corrected"])
+        titles, response = self.results("hary poter", exact="1")        # "Search instead for ..."
+        self.assertEqual(titles, [])
+        self.assertContains(response, "Allow spelling fixes")
+
+    def test_isbn_search_still_works(self):
+        Book.objects.filter(pk=self.hobbit.pk).update(isbn13="9780547928227")
+        self.assertEqual(self.results("978-0-547-92822-7")[0], ["The Hobbit"])
+
+    def test_suggestions(self):
+        data = self.client.get(reverse("search_suggest"), {"q": "stormlight"}).json()
+        self.assertEqual([s["name"] for s in data["series"]], ["The Stormlight Archive"])
+        self.assertEqual(data["books"][0]["title"], "The Way of Kings")
+        self.assertEqual(data["books"][0]["series"], "The Stormlight Archive #1")
+        data = self.client.get(reverse("search_suggest"), {"q": "tolkein"}).json()
+        self.assertEqual(data["corrected"], "tolkien")
+        self.assertEqual(data["books"][0]["title"], "The Hobbit")
+        self.assertEqual(self.client.get(reverse("search_suggest"), {"q": "a"}).json()["books"], [])
+
+    def test_renaming_a_series_updates_its_books(self):
+        series = self.kings.series
+        series.name = "Roshar Cycle"
+        series.save()
+        self.assertEqual(self.results("roshar")[0], ["The Way of Kings"])
+
+    def test_title_links_back_to_the_empty_search_page(self):
+        _, response = self.results("hobbit")
+        self.assertContains(response, f'<a class="search-hero__home" href="{reverse("search")}">Search</a>', html=True)
+
+
+class AddBookTests(TestCase):
+    """Add a missing book: checked, but for now nothing is saved or sent."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.url = reverse("add_book")
+
+    def image(self, fmt="PNG", size=(20, 30), name="cover.png"):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        buffer = BytesIO()
+        Image.new("RGB", size, "red").save(buffer, fmt)
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type=f"image/{fmt.lower()}")
+
+    def test_needs_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_title_comes_from_the_search(self):
+        response = self.client.get(self.url, {"title": "The Old Man"})
+        self.assertContains(response, 'value="The Old Man"')
+        search = self.client.get(reverse("search"), {"q": "nothing like this"})
+        self.assertContains(search, f'{self.url}?title=nothing%20like%20this')
+
+    def test_valid_request_is_not_saved(self):
+        books = Book.objects.count()
+        response = self.client.post(self.url, {"title": " The  Old Man ", "author": "Ernest Hemingway ,Someone",
+                                               "series": "", "isbn": "978-0-684-80122-3",
+                                               "cover": self.image()})
+        self.assertRedirects(response, f"{self.url}?sent=1")
+        self.assertEqual(Book.objects.count(), books)              # nothing joins the catalog yet
+        self.assertContains(self.client.get(response.url), "nothing was saved")
+
+    def test_checks(self):
+        response = self.client.post(self.url, {"title": "", "author": "", "series_number": "2", "isbn": "12345"})
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertEqual(set(form.errors), {"title", "author", "series", "isbn"})
+        self.assertContains(response, 'aria-invalid="true"')
+
+    def test_cover_must_be_a_small_jpg_or_png(self):
+        response = self.client.post(self.url, {"title": "T", "author": "A",
+                                               "cover": self.image("GIF", name="cover.gif")})
+        self.assertIn("cover", response.context["form"].errors)
+        # random pixels don't compress, so this PNG is about 2.9 MB
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        buffer = BytesIO()
+        Image.frombytes("RGB", (1000, 960), os.urandom(1000 * 960 * 3)).save(buffer, "PNG")
+        big = SimpleUploadedFile("big.png", buffer.getvalue(), content_type="image/png")
+        response = self.client.post(self.url, {"title": "T", "author": "A", "cover": big})
+        self.assertIn("over 2 MB", str(response.context["form"].errors))

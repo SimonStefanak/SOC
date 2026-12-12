@@ -20,6 +20,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.text import slugify
 
+from books.search import rebuild_search_text
 from books.models import Book, BookGenre, Genre, Series
 
 DATA_DIR = Path(settings.BASE_DIR) / "data"
@@ -233,4 +234,5 @@ class Command(BaseCommand):
         report.write_text("goodreads_id\ttitle\n" + "\n".join(missing_isbn), encoding="utf-8")
         self.stdout.write(f"{len(missing_isbn)} books have no valid ISBN (list in {report.name})")
 
+        rebuild_search_text()     # bulk inserts skip Book.save(), which normally fills it
         self.stdout.write(self.style.SUCCESS("Import finished."))

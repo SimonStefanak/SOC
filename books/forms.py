@@ -172,3 +172,52 @@ class ReportForm(forms.ModelForm):
             cleaned["page_url"] = ""
             self.errors.pop("page_url", None)
         return cleaned
+
+
+class MissingBookForm(forms.Form):
+    """"Add a missing book". For now the view only checks the form and throws the data
+    away; later each request will be saved for an admin to check before the book joins
+    the catalog."""
+
+    COVER_MAX_BYTES = 2 * 1024 * 1024
+
+    title = forms.CharField(max_length=500, error_messages={"required": "Enter the book's title."})
+    author = forms.CharField(max_length=255, error_messages={"required": "Enter the author."})
+    series = forms.CharField(max_length=255, required=False)
+    series_number = forms.IntegerField(required=False, min_value=1, max_value=9999,
+                                       error_messages={"invalid": "The number must be a whole number.",
+                                                       "min_value": "The number starts at 1."})
+    isbn = forms.CharField(max_length=20, required=False)
+    cover = forms.ImageField(required=False,
+                             error_messages={"invalid_image": "That file isn't an image we can read."})
+
+    def clean_title(self):
+        return " ".join(self.cleaned_data["title"].split())
+
+    def clean_author(self):
+        # "Several authors? Separate them with commas." -> tidy "a ,b" into "a, b"
+        names = [" ".join(name.split()) for name in self.cleaned_data["author"].split(",")]
+        return ", ".join(name for name in names if name)
+
+    def clean_isbn(self):
+        isbn = self.cleaned_data["isbn"].replace("-", "").replace(" ", "").upper()
+        if isbn and not (len(isbn) == 13 and isbn.isdigit()
+                         or len(isbn) == 10 and isbn[:9].isdigit() and (isbn[9].isdigit() or isbn[9] == "X")):
+            raise forms.ValidationError("An ISBN has 10 or 13 digits.")
+        return isbn
+
+    def clean_cover(self):
+        cover = self.cleaned_data.get("cover")
+        if cover:
+            if cover.size > self.COVER_MAX_BYTES:
+                raise forms.ValidationError("That image is over 2 MB.")
+            # ImageField has already opened it with Pillow, so this is the real format
+            if getattr(cover, "image", None) and cover.image.format not in ("JPEG", "PNG"):
+                raise forms.ValidationError("Please choose a JPG or PNG.")
+        return cover
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("series_number") and not cleaned.get("series"):
+            self.add_error("series", "Which series is number {} in?".format(cleaned["series_number"]))
+        return cleaned

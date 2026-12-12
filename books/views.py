@@ -13,17 +13,19 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
 from .forms import (
-    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, RegisterForm, ReportForm, ReviewForm, ShelfForm,
+    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, MissingBookForm, RegisterForm, ReportForm,
+    ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, BookList, Genre, Profile, Report, UserBook
+from .models import Book, BookGenre, BookList, Genre, Profile, Report, UserBook
 from .stats import reading_stats
 from .recommend import MIN_TASTE_BOOKS, cached_recommendations
+from .search import find_books, find_series, load_books, normalize
 from .rankings import best_in_genre, genre_covers, rank_scores, top_100
 
 
@@ -130,20 +132,22 @@ def quick_update(request, book_id):
 
 
 def search(request):
-    """Search all books by title, author or ISBN. Every word must match
-    (in the title or the author), most-rated books first."""
+    """Search all books by title, author, series or ISBN (search.py): accents don't matter,
+    every word must start a word of the book, most-read books first. Typos are fixed
+    when nothing matches; ?exact=1 turns that off ("Search instead for ...")."""
     query = request.GET.get("q", "").strip()[:200]
-    page = None
+    exact = request.GET.get("exact") == "1"
+    page = corrected = None
     if query:
-        books = Book.objects.all()
         digits = query.replace("-", "").replace(" ", "")
         if re.fullmatch(r"\d{9}[\dXx]|\d{13}", digits):  # looks like an ISBN-10 or ISBN-13
-            books = books.filter(Q(isbn__iexact=digits) | Q(isbn13=digits))
+            books = (Book.objects.filter(Q(isbn__iexact=digits) | Q(isbn13=digits))
+                     .order_by("-goodreads_ratings_count", "title"))
+            page = Paginator(books, 24).get_page(request.GET.get("page"))
         else:
-            for word in query.split():
-                books = books.filter(Q(title__icontains=word) | Q(author__icontains=word))
-        books = books.order_by("-goodreads_ratings_count", "title")
-        page = Paginator(books, 24).get_page(request.GET.get("page"))
+            ids, corrected = find_books(query, fix_typos=not exact)
+            page = Paginator(ids, 24).get_page(request.GET.get("page"))
+            page.object_list = load_books(list(page.object_list))   # only this page's books
     # with nothing searched yet, the page shows the lists as cover stacks: the Top 100 first,
     # then the published lists. Each stack is the list's first three books that have a cover.
     lists = None
@@ -168,7 +172,33 @@ def search(request):
         used = {book.pk for card in lists for book in card["covers"]}   # don't repeat row 1's covers
         genre_cards = _genre_cards(_relevant_genres(request.user, GENRE_CARDS), used)
     return render(request, "books/search/index.html", {
-        "query": query, "page": page, "lists": lists, "genre_cards": genre_cards})
+        "query": query, "page": page, "corrected": corrected, "exact": exact,
+        "lists": lists, "genre_cards": genre_cards})
+
+
+SUGGESTIONS = 6     # books in the dropdown under the search box
+
+
+def search_suggest(request):
+    """The dropdown under the search box (search.js): up to two series and six books,
+    with the same accent and typo tolerance as the search page."""
+    query = request.GET.get("q", "").strip()[:100]
+    if len(normalize(query)) < 2:
+        return JsonResponse({"corrected": None, "series": [], "books": []})
+    ids, corrected = find_books(query)
+    search_url = reverse("search")
+    series = [{"name": s["name"], "books": s["books"], "url": f"{search_url}?{urlencode({'q': s['name']})}"}
+              for s in find_series(corrected or query)]
+    books = [{
+        "title": book.title,
+        "author": book.author,
+        "year": book.original_publication_year,
+        "series": (f"{book.series.name} #{book.series_position}" if book.series_position else book.series.name)
+                  if book.series_id else "",
+        "cover": book.small_image_url or book.image_url,
+        "url": reverse("book", args=[book.pk]),
+    } for book in load_books(ids[:SUGGESTIONS])]
+    return JsonResponse({"corrected": corrected, "series": series, "books": books, "total": len(ids)})
 
 
 GENRE_CARDS = 5     # genre lists shown on the search page; the rest are behind "See all"
@@ -206,7 +236,7 @@ def genre_list(request, slug):
     genre = get_object_or_404(Genre, slug=slug)
     entries = [{"position": i, "book": book, "title": book.title, "author": book.author}
                for i, book in enumerate(best_in_genre(genre), start=1)]
-    return render(request, "books/lists/list.html", {
+    return _list_page(request, {
         "title": f"Top 100: {genre.name}",
         "intro": f"The best rated books shelved as {genre.name}: books with many ratings count for more, "
                  "first books of a series only, at most two per author.",
@@ -222,7 +252,7 @@ def genre_list(request, slug):
 def recommended(request):
     """Recommended for you (recommend.py) as a list page, like the Top 100."""
     books = cached_recommendations(request.user)
-    return render(request, "books/lists/list.html", {
+    return _list_page(request, {
         "title": "Recommended for you",
         "intro": "Books from the genres and decades of the books you liked or rated 4 stars or higher, "
                  "well-known books only, at most two per author and one per series. "
@@ -239,7 +269,7 @@ def top_list(request):
     """The Top 100 as a list page, like Want and Finished (see rankings.py; cached there for a day)."""
     entries = [{"position": i, "book": book, "title": book.title, "author": book.author}
                for i, book in enumerate(top_100(), start=1)]
-    return render(request, "books/lists/list.html", {
+    return _list_page(request, {
         "title": "Top 100 books",
         "intro": "The best rated books on BookLog: each book compared with others of its genre, "
                  "first books of a series only, at most two per author.",
@@ -265,7 +295,7 @@ def _ranked_entries(book_list):
 def book_list(request, slug):
     """A published list (BookList): every book is shown, also those not in the catalogue."""
     book_list = get_object_or_404(BookList, slug=slug)
-    return render(request, "books/lists/list.html", {
+    return _list_page(request, {
         "title": book_list.title,
         "intro": book_list.intro,
         "source_label": book_list.source_label,
@@ -273,6 +303,102 @@ def book_list(request, slug):
         "footnote": book_list.footnote,
         "ranked": book_list.ranked,
         "entries": _ranked_entries(book_list),
+    })
+
+
+# Filters on the list pages (Top 100, genre lists, published lists, Recommended).
+# The lists are built in Python, so they are filtered here rather than in the database.
+# Each book keeps its place in the full list, so a filtered Top 100 still shows "#37".
+LIST_ERAS = [
+    ("2010", "2010 and later", 2010, None),
+    ("2000", "2000–2009", 2000, 2010),
+    ("1950", "1950–1999", 1950, 2000),
+    ("1900", "1900–1949", 1900, 1950),
+    ("1800", "1800–1899", 1800, 1900),
+    ("old", "Before 1800", None, 1800),
+]
+LIST_SORTS = [
+    ("", "List order"),
+    ("-rating", "Rating, highest"),
+    ("-year", "Newest first"),
+    ("year", "Oldest first"),
+    ("title", "Title, A–Z"),
+    ("author", "Author, A–Z"),
+]
+LIST_SHELVES = [("none", "Not on your shelves")] + [(value, label) for value, label in UserBook.Status.choices]
+
+
+def _era(year):
+    for value, _, start, end in LIST_ERAS:
+        if year is not None and (start is None or year >= start) and (end is None or year < end):
+            return value
+    return None
+
+
+def _list_page(request, context):
+    """Render a list page with its filters: genre, publication era, your shelves and sort.
+    Only options that some book in this list has are offered."""
+    entries = context["entries"]
+    books = [e["book"] for e in entries if e["book"]]
+    ids = [b.pk for b in books]
+
+    genres_of = {}
+    for book_id, genre_id in BookGenre.objects.filter(book_id__in=ids).values_list("book_id", "genre_id"):
+        genres_of.setdefault(book_id, set()).add(genre_id)
+    genres = list(Genre.objects.filter(pk__in={g for gs in genres_of.values() for g in gs}).order_by("name"))
+    eras_here = {_era(b.original_publication_year) for b in books}
+    eras = [(value, label) for value, label, *_ in LIST_ERAS if value in eras_here]
+    shelf_of = {}
+    if request.user.is_authenticated:
+        shelf_of = dict(UserBook.objects.filter(user=request.user, book_id__in=ids).values_list("book_id", "status"))
+
+    # read the choices; anything not offered is ignored
+    genre = request.GET.get("genre", "")
+    genre_obj = next((g for g in genres if g.slug == genre), None)
+    genre = genre if genre_obj else ""
+    era = request.GET.get("era", "")
+    era = era if era in dict(eras) else ""
+    shelf = request.GET.get("shelf", "") if request.user.is_authenticated else ""
+    shelf = shelf if shelf in dict(LIST_SHELVES) else ""
+    sort = request.GET.get("sort", "")
+    sort = sort if sort in dict(LIST_SORTS) else ""
+
+    shown = entries
+    if genre_obj:
+        shown = [e for e in shown if e["book"] and genre_obj.pk in genres_of.get(e["book"].pk, ())]
+    if era:
+        shown = [e for e in shown if e["book"] and _era(e["book"].original_publication_year) == era]
+    if shelf == "none":
+        shown = [e for e in shown if not (e["book"] and e["book"].pk in shelf_of)]
+    elif shelf:
+        shown = [e for e in shown if e["book"] and shelf_of.get(e["book"].pk) == shelf]
+
+    # sorting: books missing from the catalogue (or without the value) go last
+    def value(e, attr):
+        return getattr(e["book"], attr, None) if e["book"] else None
+    if sort == "-rating":
+        shown = sorted(shown, key=lambda e: (value(e, "goodreads_avg_rating") is None, -(value(e, "goodreads_avg_rating") or 0)))
+    elif sort in ("year", "-year"):
+        sign = -1 if sort == "-year" else 1
+        shown = sorted(shown, key=lambda e: (value(e, "original_publication_year") is None,
+                                             sign * (value(e, "original_publication_year") or 0)))
+    elif sort == "title":
+        shown = sorted(shown, key=lambda e: e["title"].lower())
+    elif sort == "author":
+        shown = sorted(shown, key=lambda e: (e["author"].lower(), e["title"].lower()))
+
+    filtered = bool(genre or era or shelf)
+    return render(request, "books/lists/list.html", {
+        **context,
+        "entries": shown,
+        "total": len(entries),
+        "filtered": filtered,
+        "customised": filtered or bool(sort),
+        "genres": genres,
+        "eras": eras,
+        "shelves": LIST_SHELVES if request.user.is_authenticated else None,
+        "sorts": LIST_SORTS,
+        "selected": {"genre": genre, "era": era, "shelf": shelf, "sort": sort},
     })
 
 
@@ -670,6 +796,25 @@ def edit_profile(request):
 
 
 REPORTS_PER_DAY = 10   # enough for any honest reader; stops one account flooding the inbox
+
+
+@login_required
+def add_book(request):
+    """Add a missing book. For now the form is only checked and nothing is kept or sent:
+    a valid request just shows the confirmation. Later this is where it will be saved
+    for an admin to check (approve -> the book joins the catalog)."""
+    if request.method == "POST":
+        form = MissingBookForm(request.POST, request.FILES)
+        if form.is_valid():
+            # nothing is saved yet (see the docstring)
+            return redirect(f"{request.path}?sent=1")      # POST/redirect/GET, like Feedback
+    else:
+        # "Add it" from an empty search passes what was searched as the title
+        form = MissingBookForm(initial={"title": request.GET.get("title", "")[:500]})
+    return render(request, "books/pages/add_book.html", {
+        "form": form,
+        "sent": request.method == "GET" and "sent" in request.GET,
+    })
 
 
 @login_required

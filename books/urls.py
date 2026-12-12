@@ -10,6 +10,7 @@ urlpatterns = [
     path("book/<int:book_id>/start/", views.start_book, name="start_book"),
     path("book/<int:book_id>/quick/", views.quick_update, name="quick_update"),
     path("search/", views.search, name="search"),
+    path("search/suggest/", views.search_suggest, name="search_suggest"),
     path("top-100/", views.top_list, name="top_100"),
     path("recommended/", views.recommended, name="recommended"),
     path("lists/genres/", views.genre_lists_page, name="genre_lists"),
@@ -18,6 +19,7 @@ urlpatterns = [
     path("data-sources/", TemplateView.as_view(template_name="books/pages/data_sources.html"), name="data_sources"),
     path("privacy/", TemplateView.as_view(template_name="books/pages/privacy.html"), name="privacy"),
     path("feedback/", views.feedback, name="feedback"),
+    path("add-book/", views.add_book, name="add_book"),
     path("accounts/register/", views.register, name="register"),
     path("want/", views.to_be_read, name="to_be_read"),
     # old address of the Want page, kept so existing links and bookmarks still work

@@ -1,0 +1,111 @@
+{% extends "books/base.html" %}
+{% block title %}Add a missing book{% endblock %}
+
+{% comment %} Add a missing book (views.add_book, forms.MissingBookForm).
+   For now the form is only checked: nothing is saved or sent. Later each request will go
+   to an admin to check before the book joins the catalog. Logged-in only.
+   The cover drop zone and its preview are in site.js; without JavaScript the zone is
+   still a <label>, so clicking it opens the file picker. {% endcomment %}
+{% block content %}
+<section class="add-page">
+  <div class="add">
+
+    <h1 class="add__title">Add a missing book</h1>
+
+    {% if sent %}
+    <p class="add__lead">Couldn&rsquo;t find it in search? Add the basics and, once it&rsquo;s been checked,
+      it will join the catalog, so you can put it on your shelf.</p>
+    <div class="report__done add__done" role="status">
+      <h2>Thanks, that looks good</h2>
+      <p>Book requests aren&rsquo;t being collected yet, so nothing was saved this time. Soon every
+        request will go to an admin, who checks it before the book joins the catalog.</p>
+      <div class="add__actions">
+        <a class="btn-ghost" href="{% url 'add_book' %}">Add another</a>
+        <a class="btn-link" href="{% url 'search' %}">Back to search</a>
+      </div>
+    </div>
+    {% else %}
+    <p class="add__lead">Couldn&rsquo;t find it in search? Add the basics and, once it&rsquo;s been checked,
+      it will join the catalog, so you can put it on your shelf.</p>
+
+    <form class="add__form" method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+
+      <div class="add__cover">
+        <span class="field__label" id="cover-label">Cover <small>optional</small></span>
+        {# the label is the drop target; the file input itself is hidden #}
+        {# not a .cover: the cover script would treat the empty preview as a broken cover #}
+        <label class="drop" for="cover" id="drop" aria-labelledby="cover-label">
+          <svg class="drop__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="15" rx="2.5"/>
+            <circle cx="8.6" cy="10" r="1.6"/>
+            <path d="M3.4 16.6 9 11.4l4.2 3.9 3.2-2.7 4.2 3.8"/>
+          </svg>
+          <span class="drop__title">Drop an image here<br>or browse</span>
+          <span class="drop__hint">JPG or PNG, up to 2&nbsp;MB</span>
+          <img class="drop__preview" id="drop-preview" alt="" hidden>
+        </label>
+        <input class="sr-only" type="file" id="cover" name="cover" accept="image/jpeg,image/png"
+               {% if form.cover.errors %}aria-invalid="true" aria-describedby="cover-error"{% endif %}>
+        {% if form.cover.errors %}<p class="field__error" id="cover-error">{{ form.cover.errors|join:" " }}</p>{% endif %}
+        <p class="field__hint drop__msg" id="drop-msg" role="status">Without a cover we show a title card instead.</p>
+      </div>
+
+      <div class="add__fields">
+        <div class="field">
+          <label for="book-title">Title</label>
+          <input type="text" id="book-title" name="title" required maxlength="500"
+                 value="{{ form.title.value|default_if_none:'' }}" placeholder="e.g. The Old Man and the Sea"
+                 {% if form.title.errors %}aria-invalid="true" aria-describedby="title-error"{% endif %}>
+          {% if form.title.errors %}<p class="field__error" id="title-error">{{ form.title.errors|join:" " }}</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="author">Author</label>
+          <input type="text" id="author" name="author" required maxlength="255"
+                 value="{{ form.author.value|default_if_none:'' }}" placeholder="e.g. Ernest Hemingway"
+                 aria-describedby="author-hint{% if form.author.errors %} author-error{% endif %}"
+                 {% if form.author.errors %}aria-invalid="true"{% endif %}>
+          {% if form.author.errors %}<p class="field__error" id="author-error">{{ form.author.errors|join:" " }}</p>{% endif %}
+          <p class="field__hint" id="author-hint">Several authors? Separate them with commas.</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="series">Series <small>optional</small></label>
+            <input type="text" id="series" name="series" maxlength="255"
+                   value="{{ form.series.value|default_if_none:'' }}" placeholder="e.g. A Song of Ice and Fire"
+                   {% if form.series.errors %}aria-invalid="true" aria-describedby="series-error"{% endif %}>
+          </div>
+          <div class="field">
+            <label for="series-no">Number <small>optional</small></label>
+            <input type="number" id="series-no" name="series_number" min="1" max="9999"
+                   value="{{ form.series_number.value|default_if_none:'' }}" placeholder="3"
+                   {% if form.series_number.errors %}aria-invalid="true" aria-describedby="series-error"{% endif %}>
+          </div>
+        </div>
+        {% if form.series.errors or form.series_number.errors %}
+        <p class="field__error" id="series-error">{{ form.series.errors|join:" " }} {{ form.series_number.errors|join:" " }}</p>
+        {% endif %}
+
+        <div class="field">
+          <label for="isbn">ISBN <small>optional</small></label>
+          <input type="text" id="isbn" name="isbn" inputmode="numeric" maxlength="20"
+                 value="{{ form.isbn.value|default_if_none:'' }}" placeholder="978..."
+                 aria-describedby="isbn-hint{% if form.isbn.errors %} isbn-error{% endif %}"
+                 {% if form.isbn.errors %}aria-invalid="true"{% endif %}>
+          {% if form.isbn.errors %}<p class="field__error" id="isbn-error">{{ form.isbn.errors|join:" " }}</p>{% endif %}
+          <p class="field__hint" id="isbn-hint">10 or 13 digits, on the back cover or copyright page.</p>
+        </div>
+
+        <div class="add__actions">
+          <button type="submit" class="btn-gold">Add book</button>
+          <a class="btn-link" href="{% url 'search' %}">Cancel</a>
+        </div>
+      </div>
+
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -208,6 +208,55 @@
     onScroll();
   }
 
+  /* Add a missing book -> cover drop zone. The zone is a <label>, so clicking it (or
+     tabbing to it) already opens the file picker without JavaScript; this adds dragging
+     a file onto it and the preview. A wrong type or size is said in the hint under the
+     zone (forms.MissingBookForm checks both again on the server). */
+  var drop = document.getElementById("drop");
+  if (drop) {
+    var coverInput = document.getElementById("cover");
+    var preview = document.getElementById("drop-preview");
+    var dropMsg = document.getElementById("drop-msg");
+    var defaultMsg = dropMsg.textContent;
+    var MAX_BYTES = 2 * 1024 * 1024;
+
+    var showFile = function (file) {
+      if (!file) return;
+      var problem = !/^image\/(jpeg|png)$/.test(file.type) ? "Please choose a JPG or PNG."
+                  : file.size > MAX_BYTES ? "That image is over 2 MB." : "";
+      dropMsg.classList.toggle("is-error", !!problem);
+      if (problem) {
+        dropMsg.textContent = problem;
+        coverInput.value = "";                  // don't send a file we know is refused
+        preview.hidden = true;
+        drop.classList.remove("has-file");
+        return;
+      }
+      dropMsg.textContent = file.name + " \u00b7 click the cover to change it";
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+      drop.classList.add("has-file");
+    };
+
+    coverInput.addEventListener("change", function () {
+      if (coverInput.files[0]) showFile(coverInput.files[0]);
+      else { dropMsg.textContent = defaultMsg; dropMsg.classList.remove("is-error"); }
+    });
+    ["dragenter", "dragover"].forEach(function (type) {
+      drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add("is-over"); });
+    });
+    ["dragleave", "drop"].forEach(function (type) {
+      drop.addEventListener(type, function () { drop.classList.remove("is-over"); });
+    });
+    drop.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var file = e.dataTransfer.files[0];
+      if (!file) return;
+      coverInput.files = e.dataTransfer.files;   // so the form sends it
+      showFile(file);
+    });
+  }
+
   /* Flash messages: click to dismiss; success messages fold away by themselves. */
   function dismiss(li) {
     li.classList.add("is-leaving");

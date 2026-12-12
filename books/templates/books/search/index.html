@@ -1,13 +1,19 @@
 {% extends "books/base.html" %}
-{% load book_extras %}
+{% load static book_extras %}
 {% block title %}{% if query %}{{ query }} – Search{% else %}Search{% endif %}{% endblock %}
 
 {% block content %}
 <section class="search-hero">
   <div class="container">
-    <h1 class="book__title current__title">Search</h1>
-    <form class="search-form" method="get" action="{% url 'search' %}" role="search">
-      <input type="search" name="q" value="{{ query }}" placeholder="Title, author or ISBN" aria-label="Search books" maxlength="200" {% if not query %}autofocus{% endif %}>
+    {# the title leads back to the empty search page (with the lists) #}
+    <h1 class="book__title current__title"><a class="search-hero__home" href="{% url 'search' %}">Search</a></h1>
+    {# search.js fills the dropdown from search_suggest as you type (arrow keys, Enter, Esc) #}
+    <form class="search-form" method="get" action="{% url 'search' %}" role="search" data-suggest-url="{% url 'search_suggest' %}">
+      <div class="search-form__field">
+        <input type="search" name="q" value="{{ query }}" placeholder="Title, author, series or ISBN" aria-label="Search books" maxlength="200" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest" {% if not query %}autofocus{% endif %}>
+        <div class="suggest" id="search-suggest" role="listbox" aria-label="Suggestions" hidden></div>
+      </div>
       <button type="submit" class="btn-gold">Search</button>
     </form>
   </div>
@@ -17,7 +23,11 @@
 <section class="search-results">
   <div class="container">
     {% with total=page.paginator.count %}
-    <p class="search-results__count">{{ total }} result{{ total|pluralize }} for “{{ query }}”</p>
+    {% if corrected %}
+    <p class="search-results__fix">Showing results for <strong>{{ corrected }}</strong>.
+      <a class="link" href="?q={{ query|urlencode }}&amp;exact=1">Search instead for “{{ query }}”</a></p>
+    {% endif %}
+    <p class="search-results__count">{{ total }} result{{ total|pluralize }} for “{{ corrected|default:query }}”</p>
     {% endwith %}
 
     {% if page.object_list %}
@@ -40,14 +50,17 @@
 
     {% if page.has_other_pages %}
     <nav class="pager" aria-label="Pages">
-      {% if page.has_previous %}<a class="btn-ghost" href="?q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      {% if page.has_previous %}<a class="btn-ghost" href="?q={{ query|urlencode }}{% if exact %}&amp;exact=1{% endif %}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
       <span class="pager__info">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-      {% if page.has_next %}<a class="btn-ghost" href="?q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+      {% if page.has_next %}<a class="btn-ghost" href="?q={{ query|urlencode }}{% if exact %}&amp;exact=1{% endif %}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
     </nav>
     {% endif %}
     {% else %}
-    <p class="shelf-empty">No books match that. Try fewer words or just the author's surname.</p>
+    <p class="shelf-empty">No books match that{% if exact %} exactly. <a class="link" href="?q={{ query|urlencode }}">Allow spelling fixes</a>{% else %}. Try fewer words or just the author's surname{% endif %}.</p>
     {% endif %}
+    {# not in the catalog? the search words become the suggested title #}
+    <p class="search-results__missing">Can&rsquo;t find your book?
+      <a class="link" href="{% url 'add_book' %}?title={{ query|urlencode }}">Add a missing book</a></p>
   </div>
 </section>
 {% endif %}
@@ -73,4 +86,8 @@
   </div>
 </section>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static_v 'books/search.js' %}" defer></script>
 {% endblock %}
