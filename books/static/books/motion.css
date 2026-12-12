@@ -405,3 +405,10 @@ body { text-rendering: optimizeLegibility; }
   }
   .js .cover img { transform: none; }
 }
+
+/* list stacks fan out a little on hover */
+.stack__cover { transition: translate var(--dur-3) var(--ease-out), filter var(--dur-3) var(--ease-out); }
+.list-card:hover .stack__cover:nth-child(2),
+.list-card:focus-visible .stack__cover:nth-child(2) { translate: calc(var(--peek) * 1.6) 0; filter: brightness(0.8); }
+.list-card:hover .stack__cover:nth-child(3),
+.list-card:focus-visible .stack__cover:nth-child(3) { translate: calc(var(--peek) * 3.2) 0; filter: brightness(0.6); }

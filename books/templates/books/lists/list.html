@@ -1,0 +1,52 @@
+{% extends "books/base.html" %}
+{% load book_extras %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% comment %}
+  One template for every list (the Top 100 and the published lists), laid out like the shelf
+  pages. entries: position, title, author and book (empty when the book isn't in the catalogue:
+  then the card keeps its place, with a placeholder cover and no link).
+  ranked: show each book's place on its cover.
+{% endcomment %}
+<section class="shelf-page">
+  <div class="container">
+
+    <div class="shelf-head">
+      <h1 class="shelf-title">{{ title }}</h1>
+      <p class="shelf-count">{{ entries|length }} book{{ entries|length|pluralize }}</p>
+    </div>
+    {% if intro %}
+    <p class="list-intro">{{ intro }}{% if source_url %} <a class="link" href="{{ source_url }}"{% if not source_internal %} target="_blank" rel="noopener"{% endif %}>{{ source_label|default:"Source" }}&nbsp;→</a>{% endif %}</p>
+    {% endif %}
+    {% if footnote %}<p class="list-footnote">{{ footnote }}</p>{% endif %}
+
+    {% if entries %}
+    <{{ ranked|yesno:"ol,ul" }} class="shelf-grid">
+      {% for entry in entries %}
+      <li>
+        <article class="tbr-card{% if not entry.book %} tbr-card--missing{% endif %}">
+          {% if entry.book %}<a class="tbr-card__link" href="{% url 'book' entry.book.pk %}">{% else %}<div class="tbr-card__link">{% endif %}
+            <div class="cover tbr-card__cover{% if ranked %} tbr-card__cover--ranked{% endif %}"{% if entry.book %} style="view-transition-name: cover-{{ entry.book.pk }}"{% endif %}>
+              {% if entry.book.image_url %}<img src="{{ entry.book.image_url }}" alt="" loading="lazy">{% else %}Cover{% endif %}
+              {% if ranked and entry.position %}<span class="tbr-card__place"><span class="sr-only">Place </span>{{ entry.position }}</span>{% endif %}
+            </div>
+            <h2 class="tbr-card__title" title="{{ entry.title }}">{{ entry.title|short_title }}</h2>
+            <p class="tbr-card__author">{{ entry.author }}</p>
+            {% if entry.book.goodreads_avg_rating %}
+            <p class="tbr-card__rating"><svg aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Goodreads average: </span>{{ entry.book.goodreads_avg_rating|floatformat:2 }}</p>
+            {% elif not entry.book %}
+            <p class="tbr-card__added">Not on BookLog yet</p>
+            {% endif %}
+          {% if entry.book %}</a>{% else %}</div>{% endif %}
+        </article>
+      </li>
+      {% endfor %}
+    </{{ ranked|yesno:"ol,ul" }}>
+    {% else %}
+    <p class="shelf-empty">No books in this list yet.</p>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}

@@ -11,6 +11,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.dateformat import format as format_date
@@ -20,8 +21,10 @@ from .forms import (
     AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, RegisterForm, ReportForm, ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, Genre, Profile, Report, UserBook
+from .models import Book, BookList, Genre, Profile, Report, UserBook
 from .stats import reading_stats
+from .recommend import MIN_TASTE_BOOKS, cached_recommendations
+from .rankings import best_in_genre, genre_covers, rank_scores, top_100
 
 
 def home(request):
@@ -49,6 +52,9 @@ def home(request):
             .annotate(read_count=Count("bookgenre__book", distinct=True))
             .order_by("-read_count", "name")[:8]
         )
+        # books matching the genres and decades of what you liked (recommend.py)
+        context["recommended"] = cached_recommendations(request.user)[:12]
+        context["min_taste_books"] = MIN_TASTE_BOOKS
     return render(request, "books/home/index.html", context)
 
 
@@ -138,7 +144,136 @@ def search(request):
                 books = books.filter(Q(title__icontains=word) | Q(author__icontains=word))
         books = books.order_by("-goodreads_ratings_count", "title")
         page = Paginator(books, 24).get_page(request.GET.get("page"))
-    return render(request, "books/search/index.html", {"query": query, "page": page})
+    # with nothing searched yet, the page shows the lists as cover stacks: the Top 100 first,
+    # then the published lists. Each stack is the list's first three books that have a cover.
+    lists = None
+    if not query:
+        lists = []
+        # your recommendations first (only once we know your taste), then the Top 100
+        recommended = cached_recommendations(request.user) if request.user.is_authenticated else []
+        if recommended:
+            lists.append({"url": reverse("recommended"), "title": "Recommended for you",
+                          "subtitle": "Picked from what you liked",
+                          "covers": [book for book in recommended if book.image_url][:3]})
+        lists.append({"url": reverse("top_100"), "title": "Top 100 books",
+                  "subtitle": "The best rated books, one per series", "covers": top_100()[:3]})
+        for book_list in BookList.objects.all():
+            covers = [entry["book"] for entry in _ranked_entries(book_list)
+                      if entry["book"] and entry["book"].image_url][:3]
+            lists.append({"url": reverse("book_list", args=[book_list.slug]),
+                          "title": book_list.card_title or book_list.title,
+                          "subtitle": book_list.subtitle, "covers": covers})
+    genre_cards = None
+    if not query:
+        used = {book.pk for card in lists for book in card["covers"]}   # don't repeat row 1's covers
+        genre_cards = _genre_cards(_relevant_genres(request.user, GENRE_CARDS), used)
+    return render(request, "books/search/index.html", {
+        "query": query, "page": page, "lists": lists, "genre_cards": genre_cards})
+
+
+GENRE_CARDS = 5     # genre lists shown on the search page; the rest are behind "See all"
+
+
+def _relevant_genres(user, count):
+    """The genres most relevant to this reader: the ones their own shelved books belong to most,
+    topped up with the biggest genres (for visitors, and readers with only a few books)."""
+    picked = []
+    if user.is_authenticated:
+        picked = list(Genre.objects.filter(bookgenre__book__user_books__user=user)
+                      .annotate(n=Count("bookgenre")).order_by("-n", "name")[:count])
+    if len(picked) < count:
+        biggest = (Genre.objects.exclude(pk__in=[g.pk for g in picked])
+                   .annotate(n=Count("bookgenre")).order_by("-n", "name"))
+        picked += list(biggest[:count - len(picked)])
+    return picked
+
+
+def _genre_cards(genres, used=None):
+    """A cover-stack card for each genre's Top 100 (covers not repeated across the page)."""
+    covers = genre_covers([genre.pk for genre in genres], used=used)
+    return [{"url": reverse("genre_list", args=[genre.slug]), "title": genre.name,
+             "subtitle": "Top 100", "covers": covers.get(genre.pk, [])} for genre in genres]
+
+
+def genre_lists_page(request):
+    """Every genre's Top 100 as cover stacks (the "See all" behind the search page's genre row)."""
+    genres = list(Genre.objects.order_by("name"))
+    return render(request, "books/lists/index.html", {"cards": _genre_cards(genres)})
+
+
+def genre_list(request, slug):
+    """One genre's Top 100 (rankings.best_in_genre), laid out like the other lists."""
+    genre = get_object_or_404(Genre, slug=slug)
+    entries = [{"position": i, "book": book, "title": book.title, "author": book.author}
+               for i, book in enumerate(best_in_genre(genre), start=1)]
+    return render(request, "books/lists/list.html", {
+        "title": f"Top 100: {genre.name}",
+        "intro": f"The best rated books shelved as {genre.name}: books with many ratings count for more, "
+                 "first books of a series only, at most two per author.",
+        "source_label": "All genres",
+        "source_url": reverse("genre_lists"),
+        "source_internal": True,
+        "ranked": True,
+        "entries": entries,
+    })
+
+
+@login_required
+def recommended(request):
+    """Recommended for you (recommend.py) as a list page, like the Top 100."""
+    books = cached_recommendations(request.user)
+    return render(request, "books/lists/list.html", {
+        "title": "Recommended for you",
+        "intro": "Books from the genres and decades of the books you liked or rated 4 stars or higher, "
+                 "well-known books only, at most two per author and one per series. "
+                 "The list changes as you like, rate and shelve books."
+                 if books else
+                 f"Like or rate at least {MIN_TASTE_BOOKS} books 4 stars or higher and "
+                 "we'll suggest books that match your taste.",
+        "ranked": False,
+        "entries": [{"position": None, "book": b, "title": b.title, "author": b.author} for b in books],
+    })
+
+
+def top_list(request):
+    """The Top 100 as a list page, like Want and Finished (see rankings.py; cached there for a day)."""
+    entries = [{"position": i, "book": book, "title": book.title, "author": book.author}
+               for i, book in enumerate(top_100(), start=1)]
+    return render(request, "books/lists/list.html", {
+        "title": "Top 100 books",
+        "intro": "The best rated books on BookLog: each book compared with others of its genre, "
+                 "first books of a series only, at most two per author.",
+        "ranked": True,
+        "entries": entries,
+    })
+
+
+def _ranked_entries(book_list):
+    """A published list's entries ordered by BookLog's rating (the Top 100 logic, see
+    rankings.rank_scores), each with its new place. Books not in the catalogue, or without
+    ratings, follow at the end in the list's own order, without a place."""
+    entries = list(book_list.entries.select_related("book"))
+    scores = rank_scores([entry.book for entry in entries if entry.book])
+    scored = sorted((e for e in entries if e.book_id in scores),
+                    key=lambda e: (-scores[e.book_id], e.position))
+    rest = [e for e in entries if e.book_id not in scores]
+    ranked = [{"position": place, "book": e.book, "title": e.title, "author": e.author}
+              for place, e in enumerate(scored, start=1)]
+    return ranked + [{"position": None, "book": e.book, "title": e.title, "author": e.author} for e in rest]
+
+
+def book_list(request, slug):
+    """A published list (BookList): every book is shown, also those not in the catalogue."""
+    book_list = get_object_or_404(BookList, slug=slug)
+    return render(request, "books/lists/list.html", {
+        "title": book_list.title,
+        "intro": book_list.intro,
+        "source_label": book_list.source_label,
+        "source_url": book_list.source_url,
+        "footnote": book_list.footnote,
+        "ranked": book_list.ranked,
+        "entries": _ranked_entries(book_list),
+    })
 
 
 # The two shelf pages share one template; this is what differs between them.

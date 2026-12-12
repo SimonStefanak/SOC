@@ -202,3 +202,41 @@ class Report(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} from {self.user} on {self.created:%d.%m.%Y}"
+
+
+class BookList(models.Model):
+    """A published list of books (e.g. the Guardian's 100 best books of the 21st century),
+    loaded from a CSV in books/data/lists/ by `manage.py import_lists`."""
+    slug = models.SlugField(max_length=60, unique=True)
+    title = models.CharField(max_length=120)                  # the list page's heading
+    card_title = models.CharField(max_length=60, blank=True)  # shorter, on the search page card
+    subtitle = models.CharField(max_length=200, blank=True)   # under the title on the card
+    intro = models.TextField(blank=True)                      # a sentence about where it comes from
+    source_label = models.CharField(max_length=60, blank=True)   # link text after the intro
+    source_url = models.URLField(blank=True)
+    footnote = models.CharField(max_length=200, blank=True)   # a smaller line under the intro
+    ranked = models.BooleanField(default=True)                # False: in no particular order (no places shown)
+    order = models.PositiveSmallIntegerField(default=0)       # order of the cards on the search page
+
+    class Meta:
+        ordering = ["order", "title"]
+
+    def __str__(self):
+        return self.title
+
+
+class BookListEntry(models.Model):
+    """One place in a list. Title and author are kept from the source, so a book that isn't
+    in the catalogue (book is empty) still shows up in its place."""
+    book_list = models.ForeignKey(BookList, on_delete=models.CASCADE, related_name="entries")
+    position = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=300)
+    author = models.CharField(max_length=200)
+    book = models.ForeignKey(Book, null=True, blank=True, on_delete=models.SET_NULL, related_name="list_entries")
+
+    class Meta:
+        ordering = ["book_list", "position"]
+        constraints = [models.UniqueConstraint(fields=["book_list", "position"], name="unique_list_position")]
+
+    def __str__(self):
+        return f"{self.book_list}: {self.position}. {self.title}"

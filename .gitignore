@@ -2,8 +2,12 @@ venv/
 __pycache__/
 *.pyc
 db.sqlite3
-data/
+/data/
 *.csv
+!books/data/lists/*.csv
 .env
 staticfiles/
 media/
+*.zip
+*.sqlite3*
+notes/

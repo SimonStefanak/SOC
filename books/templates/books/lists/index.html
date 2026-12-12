@@ -1,0 +1,17 @@
+{% extends "books/base.html" %}
+{% block title %}Top 100 by genre{% endblock %}
+
+{% block content %}
+{# Every genre's Top 100 as a cover stack, alphabetically; laid out like the shelf pages #}
+<section class="shelf-page">
+  <div class="container">
+    <div class="shelf-head">
+      <h1 class="shelf-title">Top 100 by genre</h1>
+      <p class="shelf-count">{{ cards|length }} list{{ cards|length|pluralize }}</p>
+    </div>
+    <ul class="list-cards list-cards--page">
+      {% for card in cards %}<li>{% include "books/lists/_card.html" %}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

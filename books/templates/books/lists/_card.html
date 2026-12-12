@@ -1,0 +1,12 @@
+{# One list as a stack of its first three covers (front = no. 1). card: url, title, subtitle, covers #}
+<a class="list-card" href="{{ card.url }}">
+  <div class="stack" aria-hidden="true">
+    {% for book in card.covers %}
+    <div class="cover stack__cover">
+      {% if book.image_url %}<img src="{{ book.image_url }}" alt="" loading="lazy">{% else %}Cover{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <h3 class="list-card__title">{{ card.title }}</h3>
+  <p class="list-card__meta">{{ card.subtitle }}</p>
+</a>

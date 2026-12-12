@@ -749,7 +749,9 @@ main { flex: 1; display: flex; flex-direction: column; }
   line-height: 29px;
   color: var(--text-strong);
 }
-.section__title--genres { margin-top: 48px; }
+.section__title--genres,
+.section__title--recommended,
+.carousel--recommended { margin-top: 48px; }
 
 /* six 175px cards at full width; fewer as the screen narrows */
 .book-grid {
@@ -824,7 +826,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   border-bottom: 1px solid var(--slate);   /* dividers are the card colour */
 }
 .shelf-title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 44px; color: var(--text); }
-.shelf-count { margin: 0; font-size: var(--fs-body); line-height: 18px; color: var(--text-muted); }
+.shelf-count { white-space: nowrap; margin: 0; font-size: var(--fs-body); line-height: 18px; color: var(--text-muted); }
 
 /* a GET form, so the chosen filters stay in the URL.
    One row of dropdowns on the right, between two rules. */
@@ -1073,6 +1075,72 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .search-form .btn-gold { height: 48px; }
 .search-results { flex: 1; background: var(--bg-reviews); padding: 40px 0 64px; }
 .search-results__count { margin: 0 0 var(--space-4); color: var(--text-muted); }
+/* Lists on the empty search page: each list is a stack of its first three covers.
+   The front cover is full size; the two behind it peek out on the right, each a little
+   shorter, and fan out further on hover. */
+.lists { flex: 1; padding: 8px 0 64px; }
+/* five stacks per row (the same size in every row), three on phones */
+.list-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.list-cards--page { margin-top: var(--space-5); row-gap: 40px; }
+.lists__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-top: 48px; }
+.lists__head .section__title { margin: 0; }
+.lists__head .link { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+@media (max-width: 1000px) { .list-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .list-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .list-cards--page { row-gap: 24px; }
+  .stack { --peek: 9px; }
+  .list-card__title { margin-top: 10px; font-size: var(--fs-sm); line-height: 16px; }
+  .list-card__meta { font-size: 11px; line-height: 14px; }
+  .lists__head { margin-top: 32px; }
+}
+.list-card { display: block; color: inherit; }
+.stack {
+  --peek: 16px;                          /* how far each cover behind sticks out */
+  position: relative;
+  width: calc(100% - 2 * var(--peek));   /* room on the right for the two behind */
+}
+.stack__cover { --cover-w: 100%; border-radius: 8px; }
+.stack__cover:first-child { position: relative; z-index: 3; box-shadow: 4px 0 10px rgb(0 0 0 / 0.4); }
+/* behind: top and bottom insets set the height, so the cover's own aspect ratio is switched off */
+.stack__cover:nth-child(n + 2) { position: absolute; left: 0; width: 100%; height: auto; aspect-ratio: auto; }
+.stack__cover:nth-child(2) { z-index: 2; top: 4%; bottom: 4%; translate: var(--peek) 0; filter: brightness(0.75); box-shadow: 4px 0 10px rgb(0 0 0 / 0.35); }
+.stack__cover:nth-child(3) { z-index: 1; top: 8%; bottom: 8%; translate: calc(2 * var(--peek)) 0; filter: brightness(0.55); }
+.list-card__title { margin: 14px 0 0; font-size: var(--fs-md); font-weight: 700; line-height: 19px; color: var(--text-strong); }
+.list-card__meta { margin: 3px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* list pages: a sentence on where the list comes from, under the header */
+.list-intro { max-width: 720px; margin: var(--space-4) 0 0; color: var(--text-muted); line-height: 1.5; }
+.list-intro .link { color: var(--text); font-weight: 600; white-space: nowrap; }
+.list-footnote { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-muted); opacity: 0.8; }
+/* a book from a published list that isn't in the catalogue: placeholder cover, no link */
+.tbr-card--missing .tbr-card__cover { border-color: var(--text-muted); color: var(--text-muted); }
+.tbr-card--missing .tbr-card__title { color: var(--text-muted); }
+
+/* the place on a ranked card's cover (Top 100 page) */
+.tbr-card__cover--ranked { position: relative; }
+.tbr-card__place {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: rgb(23 23 23 / 0.85);
+  color: var(--text-strong);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-4); margin-top: var(--space-6); }
 .pager__info { color: var(--text-muted); }
 
@@ -1786,7 +1854,9 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .home-shelves { padding: 21px 0 32px; }
   .section__title { font-size: var(--fs-section); line-height: 1.2; }
   .section__more { display: inline; margin-left: auto; font-size: var(--fs-md); font-weight: 600; color: var(--text); text-decoration: underline; }
-  .section__title--genres { margin-top: 32px; }
+  .section__title--genres,
+  .section__title--recommended,
+  .carousel--recommended { margin-top: 32px; }
   /* carousels: swipe instead of arrows; homepage cards at the phone width */
   .js .carousel__nav { display: none; }
   .carousel__track { grid-auto-columns: 140px; gap: 12px; }

@@ -124,6 +124,42 @@
     <p class="shelf-empty">No books finished this year yet.</p>
     {% endif %}
 
+    {% if recommended %}
+    <div class="carousel carousel--recommended" data-carousel>
+      <div class="carousel__head">
+        <h2 class="section__title">Recommended for you</h2>
+        <a class="section__more" href="{% url 'recommended' %}">See all</a>
+        <div class="carousel__nav">
+          <button type="button" class="carousel__btn" data-carousel-prev aria-label="Previous books">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <button type="button" class="carousel__btn" data-carousel-next aria-label="More books">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+      <ul class="carousel__track carousel__track--home">
+      {% for book in recommended %}
+      <li>
+        <a class="book-card" href="{% url 'book' book.pk %}">
+          <div class="cover cover--ink book-card__cover" style="view-transition-name: cover-{{ book.pk }}">
+            {% if book.image_url %}<img src="{{ book.image_url }}" alt="">{% else %}Cover{% endif %}
+          </div>
+          <h3 class="book-card__title" title="{{ book.title }}">{{ book.title|short_title }}</h3>
+          <p class="book-card__author">{{ book.author }}</p>
+          {% if book.goodreads_avg_rating %}
+          <p class="book-card__rating"><svg aria-hidden="true"><use href="#i-star"/></svg>{{ book.goodreads_avg_rating|floatformat:1 }}</p>
+          {% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    </div>
+    {% else %}
+    <h2 class="section__title section__title--recommended">Recommended for you</h2>
+    <p class="shelf-empty">Like or rate at least {{ min_taste_books }} books 4 stars or higher and we'll suggest books that match your taste.</p>
+    {% endif %}
+
     <h2 class="section__title section__title--genres">Favourite by genre</h2>
 
     {% if top_genres %}

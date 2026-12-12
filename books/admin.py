@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Book, BookGenre, Genre, Profile, Report, Series, UserBook
+from .models import Book, BookGenre, BookList, BookListEntry, Genre, Profile, Report, Series, UserBook
 
 
 class BookGenreInline(admin.TabularInline):
@@ -56,3 +56,17 @@ class ReportAdmin(admin.ModelAdmin):
     @admin.display(description="Message")
     def snippet(self, obj):
         return obj.message[:80] + ("…" if len(obj.message) > 80 else "")
+
+
+class BookListEntryInline(admin.TabularInline):
+    model = BookListEntry
+    extra = 0
+    raw_id_fields = ("book",)
+    fields = ("position", "title", "author", "book")
+
+
+@admin.register(BookList)
+class BookListAdmin(admin.ModelAdmin):
+    list_display = ("title", "slug", "ranked", "order")
+    prepopulated_fields = {"slug": ("title",)}
+    inlines = [BookListEntryInline]

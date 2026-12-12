@@ -51,4 +51,26 @@
   </div>
 </section>
 {% endif %}
+
+{% if lists %}
+{# Lists: row 1 the overall lists, row 2 the genre lists most relevant to this reader #}
+<section class="lists">
+  <div class="container">
+    <h2 class="section__title">Lists</h2>
+    <ul class="list-cards">
+      {% for card in lists %}<li>{% include "books/lists/_card.html" %}</li>{% endfor %}
+    </ul>
+
+    {% if genre_cards %}
+    <div class="lists__head">
+      <h2 class="section__title">Top 100 by genre</h2>
+      <a class="link" href="{% url 'genre_lists' %}">See all</a>
+    </div>
+    <ul class="list-cards">
+      {% for card in genre_cards %}<li>{% include "books/lists/_card.html" %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

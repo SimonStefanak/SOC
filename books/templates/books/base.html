@@ -31,6 +31,8 @@
 
     <nav aria-label="Main">
       <ul class="nav__links">
+        {% url 'search' as discover_url %}
+        <li><a href="{{ discover_url }}"{% if request.path == discover_url %} aria-current="page"{% endif %}>Discover</a></li>
         {% url 'to_be_read' as to_read_url %}
         <li><a href="{{ to_read_url }}"{% if request.path == to_read_url %} aria-current="page"{% endif %}>Want</a></li>
         {% url 'calendar' as calendar_url %}

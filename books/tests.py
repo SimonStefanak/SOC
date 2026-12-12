@@ -608,3 +608,339 @@ class ReadingStatsTests(TestCase):
         response = self.client.get(reverse("profile"))
         self.assertEqual(response.context["stats"]["tiles"]["avg_rating"], None)
         self.assertContains(response, "Finish a few books and their genres will show up here.")
+
+
+
+from django.core.cache import cache
+
+from .models import Series
+from .rankings import top_100
+
+
+class TopListTests(TestCase):
+    """Top 100 on the search page (rankings.py): weighted rating against the book's own genre,
+    first books of a series only, no box sets or non-books, at most 2 books per author."""
+
+    def setUp(self):
+        cache.clear()
+        self.fantasy = Genre.objects.create(name="Fantasy", slug="fantasy")
+        self.n = 0
+
+    def mk(self, title, avg, count, author=None, genre=None, **kw):
+        self.n += 1
+        book = Book.objects.create(title=title, author=author or f"Author {self.n}",
+                                   goodreads_avg_rating=Decimal(avg), goodreads_ratings_count=count, **kw)
+        BookGenre.objects.create(book=book, genre=genre or self.fantasy, tag_count=10)
+        return book
+
+    def titles(self):
+        return [b.title for b in top_100()]
+
+    def test_many_ratings_beat_a_tiny_perfect_score(self):
+        for i in range(10):
+            self.mk(f"Ordinary {i}", "3.90", 1_000)
+        solid = self.mk("Solid", "4.40", 2_000_000)
+        self.mk("Few", "4.90", 20)
+        self.assertEqual(top_100()[0], solid)
+
+    def test_only_first_book_of_a_series(self):
+        saga = Series.objects.create(name="Saga")
+        self.mk("Saga 0.5", "4.90", 300_000, series=saga, series_position="0.5")
+        self.mk("Saga 1", "4.20", 300_000, series=saga, series_position="1")
+        self.mk("Saga 7", "4.80", 300_000, series=saga, series_position="7")
+        self.assertEqual(self.titles(), ["Saga 1"])
+
+    def test_box_sets_and_non_books_left_out(self):
+        self.mk("Real Book", "4.00", 100_000)
+        self.mk("Saga Box Set", "4.80", 900_000)
+        self.mk("A Game: Comic Book, Issue 1", "4.80", 900_000)
+        self.mk("The Movie Companion", "4.80", 900_000)
+        self.mk("Saga", "4.80", 900_000, series=Series.objects.create(name="S"), series_position="1-3")
+        Book.objects.create(title="Unrated", author="X")
+        self.assertEqual(self.titles(), ["Real Book"])
+
+    def test_at_most_two_books_per_author(self):
+        for i in range(4):
+            self.mk(f"Same {i}", "4.50", 200_000, author="Prolific")
+        self.assertEqual(len(self.titles()), 2)
+
+    def test_book_is_compared_with_its_own_genre(self):
+        comics = Genre.objects.create(name="Comics", slug="comics")
+        for i in range(5):                       # comics readers rate everything high
+            self.mk(f"Comic {i}", "4.40", 200_000, genre=comics)
+        self.mk("Great Comic", "4.50", 200_000, genre=comics)
+        for i in range(5):                       # fantasy readers are stricter
+            self.mk(f"Fantasy {i}", "3.80", 200_000)
+        self.mk("Great Fantasy", "4.30", 200_000)
+        titles = self.titles()
+        self.assertLess(titles.index("Great Fantasy"), titles.index("Great Comic"))  # 4.30 beats 4.50
+
+    def test_search_page_shows_the_list_card_only_without_query(self):
+        for i in range(4):
+            self.mk(f"Book {i}", "4.40", 2_000_000)
+        page = self.client.get(reverse("search"))
+        self.assertContains(page, f'href="{reverse("top_100")}"')
+        lists_row = page.content.split(b"Top 100 by genre")[0]   # the first row only
+        self.assertEqual(lists_row.count(b"stack__cover"), 3)    # the first three covers
+        self.assertNotContains(self.client.get(reverse("search"), {"q": "book"}), "Top 100 books")
+
+    def test_top_100_page_shows_place_and_rating(self):
+        self.mk("Solid Classic", "4.40", 2_000_000)
+        self.mk("Runner Up", "4.10", 2_000_000)
+        page = self.client.get(reverse("top_100"))
+        self.assertContains(page, "Top 100 books")
+        self.assertContains(page, "2 books")
+        self.assertContains(page, '<span class="sr-only">Place </span>1</span>', html=False)
+        self.assertContains(page, "4.40")
+        self.assertLess(page.content.index(b"Solid Classic"), page.content.index(b"Runner Up"))
+
+
+from .models import BookList, BookListEntry
+
+
+class BookListTests(TestCase):
+    """Published lists (Guardian, Bokklubben): import command, list page, search card."""
+
+    def test_import_loads_both_lists_and_matches_by_work_id(self):
+        wolf = Book.objects.create(title="Wolf Hall", author="Hilary Mantel", goodreads_work_id=6278354)
+        out = StringIO()
+        call_command("import_lists", stdout=out)
+        guardian = BookList.objects.get(slug="guardian-21st-century")
+        bokklubben = BookList.objects.get(slug="bokklubben-world-library")
+        self.assertEqual(guardian.entries.count(), 100)
+        self.assertEqual(bokklubben.entries.count(), 100)
+        self.assertTrue(guardian.ranked and bokklubben.ranked)     # both ordered by BookLog's rating
+        self.assertTrue(guardian.source_url.startswith("https://www.theguardian.com/"))
+        first = guardian.entries.get(position=1)
+        self.assertEqual(first.book, wolf)
+        self.assertIsNone(guardian.entries.get(position=25).book)    # Normal People: no work id
+        call_command("import_lists", stdout=out)                      # running again replaces, no duplicates
+        self.assertEqual(guardian.entries.count(), 100)
+
+    def _make_list(self, ranked):
+        book = Book.objects.create(title="In Catalogue", author="A", image_url="https://example.com/c.jpg",
+                                   goodreads_avg_rating=Decimal("4.20"), goodreads_ratings_count=1000)
+        book_list = BookList.objects.create(slug="test-list", title="Test List", subtitle="Sub",
+                                            intro="Where it comes from.", ranked=ranked)
+        BookListEntry.objects.create(book_list=book_list, position=1, title="In Catalogue", author="A", book=book)
+        BookListEntry.objects.create(book_list=book_list, position=2, title="Missing Book", author="B")
+        return book_list, book
+
+    def test_ranked_list_page(self):
+        _, book = self._make_list(ranked=True)
+        page = self.client.get(reverse("book_list", args=["test-list"]))
+        self.assertContains(page, "Where it comes from.")
+        self.assertContains(page, "2 books")
+        self.assertContains(page, reverse("book", args=[book.pk]))
+        self.assertContains(page, "4.20")
+        self.assertContains(page, "Missing Book")
+        self.assertContains(page, "Not on BookLog yet")
+        self.assertContains(page, '<span class="sr-only">Place </span>1</span>', html=False)
+        self.assertNotContains(page, '<span class="sr-only">Place </span>2</span>', html=False)  # missing: no place
+        self.assertContains(page, '<ol class="shelf-grid">', html=False)
+
+    def test_list_is_ordered_by_booklog_rating_with_texts(self):
+        cache.clear()
+        book_list, _ = self._make_list(ranked=True)
+        book_list.source_label, book_list.source_url = "About the list", "https://example.com/list"
+        book_list.footnote = "Books missing from BookLog's catalogue are shown without a link."
+        book_list.save()
+        better = Book.objects.create(title="Better Book", author="C",
+                                     goodreads_avg_rating=Decimal("4.60"), goodreads_ratings_count=500_000)
+        BookListEntry.objects.create(book_list=book_list, position=3, title="Better Book", author="C", book=better)
+        page = self.client.get(reverse("book_list", args=["test-list"]))
+        html = page.content
+        # originally 3rd, but rated higher: first; the missing book goes last
+        self.assertLess(html.index(b"Better Book"), html.index(b"In Catalogue"))
+        self.assertLess(html.index(b"In Catalogue"), html.index(b"Missing Book"))
+        self.assertContains(page, 'href="https://example.com/list"', html=False)
+        self.assertContains(page, "About the list")
+        self.assertContains(page, "shown without a link")
+
+    def test_unranked_list_has_no_places(self):
+        self._make_list(ranked=False)
+        page = self.client.get(reverse("book_list", args=["test-list"]))
+        self.assertNotContains(page, "tbr-card__place")
+        self.assertContains(page, '<ul class="shelf-grid">', html=False)
+
+    def test_unknown_list_is_404(self):
+        self.assertEqual(self.client.get(reverse("book_list", args=["nope"])).status_code, 404)
+
+    def test_search_page_has_a_card_per_list(self):
+        cache.clear()
+        self._make_list(ranked=True)
+        page = self.client.get(reverse("search"))
+        self.assertContains(page, reverse("top_100"))
+        self.assertContains(page, reverse("book_list", args=["test-list"]))
+        self.assertContains(page, "Test List")
+        self.assertContains(page, "Sub")
+
+
+class GenreListTests(TestCase):
+    """A Top 100 per genre: list page, the all-genres page and the search page's genre row."""
+
+    def setUp(self):
+        cache.clear()
+        self.genres = [Genre.objects.create(name=f"Genre {c}", slug=f"genre-{c.lower()}") for c in "ABCDEFG"]
+        self.n = 0
+        for i, genre in enumerate(self.genres):       # Genre A biggest (7 books), Genre G smallest (1)
+            for _ in range(7 - i):
+                self.n += 1
+                book = Book.objects.create(title=f"Book {self.n}", author=f"Author {self.n}",
+                                           image_url="https://example.com/c.jpg",
+                                           goodreads_avg_rating=Decimal("4.00") + Decimal(self.n) / 100,
+                                           goodreads_ratings_count=100_000)
+                BookGenre.objects.create(book=book, genre=genre, tag_count=10)
+        self.shared = Book.objects.create(title="Everywhere", author="X", image_url="https://example.com/x.jpg",
+                                          goodreads_avg_rating=Decimal("4.90"), goodreads_ratings_count=900_000)
+        for genre in self.genres:                     # tops every genre
+            BookGenre.objects.create(book=self.shared, genre=genre, tag_count=5)
+
+    def test_genre_page_ranked_like_the_others(self):
+        page = self.client.get(reverse("genre_list", args=["genre-c"]))
+        self.assertContains(page, "Top 100: Genre C")
+        self.assertContains(page, "6 books")                         # 5 of its own + Everywhere
+        self.assertContains(page, '<span class="sr-only">Place </span>1</span>', html=False)
+        self.assertLess(page.content.index(b"Everywhere"), page.content.index(b"Book 14"))
+        self.assertContains(page, reverse("genre_lists"))
+        self.assertEqual(self.client.get(reverse("genre_list", args=["nope"])).status_code, 404)
+
+    def test_all_genres_page(self):
+        page = self.client.get(reverse("genre_lists"))
+        self.assertContains(page, "7 lists")
+        for genre in self.genres:
+            self.assertContains(page, reverse("genre_list", args=[genre.slug]))
+
+    def test_search_shows_five_biggest_genres_for_visitors(self):
+        page = self.client.get(reverse("search"))
+        self.assertContains(page, "Top 100 by genre")
+        self.assertContains(page, f'href="{reverse("genre_lists")}"')
+        shown = [g.slug for g in self.genres if reverse("genre_list", args=[g.slug]).encode() in page.content]
+        self.assertEqual(shown, ["genre-a", "genre-b", "genre-c", "genre-d", "genre-e"])
+
+    def test_search_prefers_the_readers_own_genres(self):
+        user = get_user_model().objects.create_user("reader", password="pw-12345-long")
+        for book in Book.objects.filter(bookgenre__genre__slug="genre-g").exclude(pk=self.shared.pk):
+            UserBook.objects.create(user=user, book=book, status=UserBook.Status.READ)
+        self.client.force_login(user)
+        page = self.client.get(reverse("search"))
+        self.assertContains(page, reverse("genre_list", args=["genre-g"]))      # smallest, but theirs
+        self.assertNotContains(page, reverse("genre_list", args=["genre-e"]))   # pushed out
+
+    def test_a_book_is_a_front_cover_only_once(self):
+        page = self.client.get(reverse("genre_lists"))
+        self.assertEqual(page.content.count(b"https://example.com/x.jpg"), 1)
+
+
+class ExclusiveGenreTests(TestCase):
+    """Fantasy and Science Fiction: a book shelved under both is only in the stronger one's list."""
+
+    def setUp(self):
+        cache.clear()
+        self.fantasy = Genre.objects.create(name="Fantasy", slug="fantasy")
+        self.scifi = Genre.objects.create(name="Science Fiction", slug="science-fiction")
+        self.adventure = Genre.objects.create(name="Adventure", slug="adventure")
+
+    def mk(self, title, shelvings):
+        book = Book.objects.create(title=title, author=title, goodreads_avg_rating=Decimal("4.30"),
+                                   goodreads_ratings_count=300_000)
+        for genre, count in shelvings.items():
+            BookGenre.objects.create(book=book, genre=genre, tag_count=count)
+        return book
+
+    def titles(self, genre):
+        from .rankings import best_in_genre
+        return {b.title for b in best_in_genre(genre)}
+
+    def test_book_goes_to_the_genre_more_readers_chose(self):
+        self.mk("Wind", {self.fantasy: 24_071, self.scifi: 394, self.adventure: 500})
+        self.mk("Dune", {self.fantasy: 2_860, self.scifi: 21_264})
+        self.mk("Tie", {self.fantasy: 100, self.scifi: 100})
+        self.assertEqual(self.titles(self.fantasy), {"Wind", "Tie"})
+        self.assertEqual(self.titles(self.scifi), {"Dune", "Tie"})
+        self.assertEqual(self.titles(self.adventure), {"Wind"})      # other genres are not affected
+
+    def test_comics_only_in_the_comics_list(self):
+        comics = Genre.objects.create(name="Graphic Novels & Comics", slug="graphic-novels-comics")
+        self.mk("Saga", {comics: 12_000, self.scifi: 3_000, self.fantasy: 2_000})     # a comic (share 1.0)
+        self.mk("Hellboy", {comics: 480, self.fantasy: 1_000})                        # still a comic (0.48)
+        self.mk("Wimpy Kid", {comics: 250, self.adventure: 1_000})                    # illustrated novel (0.25)
+        self.assertEqual(self.titles(comics), {"Saga", "Hellboy"})
+        self.assertEqual(self.titles(self.scifi), set())
+        self.assertEqual(self.titles(self.fantasy), set())
+        self.assertEqual(self.titles(self.adventure), {"Wimpy Kid"})
+
+
+class RecommendTests(TestCase):
+    """Recommended for you: books from the genres and decades of what the reader liked."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()       # the rankings and recommendations are cached between tests
+        self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.client.force_login(self.user)
+        self.fantasy = Genre.objects.create(name="Fantasy", slug="fantasy")
+        self.crime = Genre.objects.create(name="Crime", slug="crime")
+        n = iter(range(1, 1000))
+
+        def book(title, author, genre, year=2005, count=10_000):
+            b = Book.objects.create(title=title, author=author, goodreads_work_id=next(n),
+                                    original_publication_year=year, goodreads_ratings_count=count)
+            BookGenre.objects.create(book=b, genre=genre, tag_count=100)
+            return b
+
+        self.liked = [book(f"Liked {i}", f"Author {i}", self.fantasy) for i in range(3)]
+        self.fantasy_new = book("Unread fantasy", "Someone", self.fantasy)
+        self.crime_new = book("Unread crime", "Other", self.crime)
+        self.obscure = book("Obscure fantasy", "Nobody", self.fantasy, count=10)
+        self.same_author = [book(f"Saga {i}", "Prolific", self.fantasy) for i in range(4)]
+
+    def like_all(self):
+        for b in self.liked:
+            UserBook.objects.create(user=self.user, book=b, status=UserBook.Status.READ, favorite=True)
+
+    def test_needs_enough_liked_books(self):
+        from .recommend import recommended_for
+        UserBook.objects.create(user=self.user, book=self.liked[0], status=UserBook.Status.READ, favorite=True)
+        self.assertIsNone(recommended_for(self.user))
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Like or rate at least 3 books")
+
+    def test_matches_taste_and_skips_shelved(self):
+        from .recommend import recommended_for
+        self.like_all()
+        picked = recommended_for(self.user)
+        self.assertIn(self.fantasy_new, picked)
+        self.assertNotIn(self.crime_new, picked)            # not one of the reader's genres
+        self.assertNotIn(self.obscure, picked)              # too few ratings
+        for b in self.liked:
+            self.assertNotIn(b, picked)                     # already on a shelf
+        self.assertEqual(sum(b.author == "Prolific" for b in picked), 2)   # per-author limit
+
+    def test_home_shows_section_and_refreshes(self):
+        self.like_all()
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Recommended for you")
+        self.assertContains(response, "Unread fantasy")
+        # shelving a recommended book changes the cache key, so it drops out next time
+        UserBook.objects.create(user=self.user, book=self.fantasy_new, status=UserBook.Status.TO_READ)
+        self.assertNotContains(self.client.get(reverse("home")), "Unread fantasy")
+
+    def test_recommended_list_card_and_page(self):
+        self.like_all()
+        search = self.client.get(reverse("search"))
+        self.assertContains(search, reverse("recommended"))
+        self.assertContains(search, "Recommended for you")
+        page = self.client.get(reverse("recommended"))
+        self.assertContains(page, "Unread fantasy")
+        self.assertNotContains(page, "Unread crime")
+
+    def test_no_card_without_taste(self):
+        self.assertNotContains(self.client.get(reverse("search")), reverse("recommended"))
+        self.assertContains(self.client.get(reverse("recommended")), "Like or rate at least 3 books")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("recommended")).status_code, 302)
+
+    def test_discover_link_in_navbar(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, f'<a href="{reverse("search")}">Discover</a>', html=True)
