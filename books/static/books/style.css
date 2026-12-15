@@ -1827,6 +1827,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
    Hidden above the phone breakpoint; the rules that show them are below.
    ========================================================= */
 .tabbar { display: none; }
+.seg--lists { display: none; }
 
 .section__more { display: none; }
 .book__more {
@@ -1850,7 +1851,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 @media (max-width: 760px) {
   :root { --gutter: var(--space-4); --nav-h: 56px; }
 
-  /* ---- top bar keeps only the logo and the avatar; the links live in the tab bar ---- */
+  /* ---- top bar keeps only the logo; the links and the profile live in the tab bar ---- */
   body { padding-bottom: calc(69px + env(safe-area-inset-bottom, 0px)); }
   /* the 500 page has no tab bar, so it needs no room for one */
   body.no-tabbar { padding-bottom: 0; }
@@ -1873,8 +1874,8 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .nav__links,
   .nav__icon { display: none; }
   .nav__logo img { height: 34px; }
-  .nav__avatar { width: 32px; height: 32px; background: var(--avatar-bg); color: var(--mist); }
-  .nav__avatar svg { width: 18px; height: 18px; }
+  /* the profile lives in the tab bar on phones, so the top bar keeps only the logo */
+  .nav__avatar { display: none; }
 
   /* ---- bottom tab bar (sits above the iPhone home indicator) ---- */
   .tabbar {
@@ -1904,6 +1905,14 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   .tabbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .tabbar a[aria-current="page"] { color: var(--text-strong); }
   .tabbar a[aria-current="page"] .tabbar__icon { background: var(--neutral); }
+  .tabbar__avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+  .tabbar a[aria-current="page"] .tabbar__avatar { box-shadow: 0 0 0 1.5px var(--text-strong); }
+
+  /* ---- Want / Finished / Liked / Other switch on the list pages ---- */
+  .seg--lists { display: flex; width: 100%; margin: var(--space-3) 0 var(--space-4); }
+  .seg--lists > * { flex: 1; justify-content: center; padding: 0 8px; }
+  .seg--lists a[aria-current="page"] { background: var(--mist); color: var(--gold-ink); font-weight: 600; }
+  .seg--lists [aria-disabled="true"] { color: var(--cal-faint); cursor: default; }
 
   /* ---- footer collapses to three centred lines ---- */
   .footer { padding: 22px 0 20px; color: var(--cal-dim); text-align: center; font-size: var(--fs-sm); line-height: 21px; }

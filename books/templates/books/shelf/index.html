@@ -13,6 +13,15 @@
       </p>
     </div>
 
+    <!-- Phone only: switch between the three lists (desktop has them in the top nav) -->
+    {% url 'to_be_read' as want_url %}{% url 'finished' as finished_url %}{% url 'liked' as liked_url %}
+    <nav class="seg seg--lists" aria-label="Lists">
+      <a href="{{ want_url }}"{% if shelf_key == "to_read" %} aria-current="page"{% endif %}>Want</a>
+      <a href="{{ finished_url }}"{% if shelf_key == "finished" %} aria-current="page"{% endif %}>Finished</a>
+      <a href="{{ liked_url }}"{% if shelf_key == "liked" %} aria-current="page"{% endif %}>Liked</a>
+      <span aria-disabled="true" title="Coming soon">Other</span>
+    </nav>
+
     {% if total %}
     <!-- A GET form, so the chosen filters stay in the URL. site.js submits it on change.
          The labels are for screen readers; on screen each dropdown names itself

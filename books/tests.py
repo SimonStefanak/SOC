@@ -870,6 +870,23 @@ class ExclusiveGenreTests(TestCase):
         self.assertEqual(self.titles(self.fantasy), set())
         self.assertEqual(self.titles(self.adventure), {"Wimpy Kid"})
 
+    def test_childrens_books_only_in_the_children_list(self):
+        children = Genre.objects.create(name="Children", slug="children")
+        comics = Genre.objects.create(name="Graphic Novels & Comics", slug="graphic-novels-comics")
+        self.mk("Narnia", {self.fantasy: 20_836, children: 10_843})          # children's book (0.52)
+        self.mk("Potter", {self.fantasy: 53_625, children: 14_286})          # fantasy (0.27)
+        self.mk("Charlotte", {children: 15_920, self.adventure: 1_883})      # children's book (1.0)
+        self.mk("Picture comic", {comics: 900, children: 1_000})             # both: children wins
+        self.mk("Arrival", {comics: 2_000, children: 1_000})                 # children wins even when smaller
+        self.mk("Saga", {comics: 12_000, children: 1_000})                   # a comic, not for children (0.08)
+        self.mk("Calvin", {comics: 1_060, self.adventure: 518, children: 149})   # children's comic (0.14)
+        self.mk("Far Side", {comics: 469, self.adventure: 506, children: 30})    # a comic, not for children (0.06)
+        self.mk("Potter 2", {self.fantasy: 1_608, children: 455})              # not a comic: 0.28 is too little
+        self.assertEqual(self.titles(children), {"Narnia", "Charlotte", "Picture comic", "Arrival", "Calvin"})
+        self.assertEqual(self.titles(self.fantasy), {"Potter", "Potter 2"})
+        self.assertEqual(self.titles(self.adventure), set())
+        self.assertEqual(self.titles(comics), {"Saga", "Far Side"})
+
 
 class RecommendTests(TestCase):
     """Recommended for you: books from the genres and decades of what the reader liked."""

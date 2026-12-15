@@ -118,13 +118,19 @@
   </footer>
 
   <!-- Phone navigation. Hidden above the phone breakpoint; see .tabbar in style.css. -->
-  {% url 'home' as home_url %}{% url 'search' as search_url %}{% url 'to_be_read' as tab_to_read %}{% url 'calendar' as tab_calendar %}{% url 'finished' as tab_finished %}
+  {% url 'home' as home_url %}{% url 'search' as search_url %}{% url 'to_be_read' as tab_to_read %}{% url 'finished' as tab_finished %}{% url 'liked' as tab_liked %}{% url 'calendar' as tab_calendar %}{% url 'profile' as tab_profile %}
   <nav class="tabbar" aria-label="Sections">
     <a href="{{ home_url }}"{% if request.path == home_url %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-4.6v-5.8H9.1V21H4.5a1 1 0 0 1-1-1z"/></svg></span>Home</a>
     <a href="{{ search_url }}"{% if request.path == search_url %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span>Search</a>
-    <a href="{{ tab_to_read }}"{% if request.path == tab_to_read %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v18l-5.5-4.2L6.5 21z"/></svg></span>Want</a>
+    {# "Lists" opens the Want list; it stays highlighted on all three lists (Want, Finished, Liked) #}
+    <a href="{{ tab_to_read }}"{% if request.path == tab_to_read or request.path == tab_finished or request.path == tab_liked %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="1.2"/><path d="M13.6 5.2l3.9-1 3.4 14.2-3.9 1z"/></svg></span>Lists</a>
     <a href="{{ tab_calendar }}"{% if request.path == tab_calendar %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg></span>Calendar</a>
-    <a href="{{ tab_finished }}"{% if request.path == tab_finished %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.2 2.6 2.6 4.8-5.2"/></svg></span>Finished</a>
+    {# Profile tab (your avatar picture if you have one); logged-out visitors get "Log in" #}
+    {% if user.is_authenticated %}
+    <a href="{{ tab_profile }}"{% if request.path == tab_profile %} aria-current="page"{% endif %}><span class="tabbar__icon">{% if my_avatar_url %}<img class="tabbar__avatar" src="{{ my_avatar_url }}" alt="">{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>{% endif %}</span>Profile</a>
+    {% else %}
+    <a href="{% url 'login' %}?next={{ request.path|urlencode }}"><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>Log in</a>
+    {% endif %}
   </nav>
 
   {% block scripts %}{% endblock %}

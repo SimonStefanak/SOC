@@ -44,12 +44,27 @@ CACHE_SECONDS = 30 * 24 * 60 * 60   # imports call refresh(), so the lists can b
 # An exact tie keeps the book in both.
 EXCLUSIVE_GENRES = [("Fantasy", "Science Fiction")]
 
-# Comics have their own list and no other: a book counts as a comic when at least COMIC_SHARE as
-# many readers shelved it under comics as under its strongest genre (Maus, Saga, Persepolis: 1.0,
-# Hellboy 0.48; Diary of a Wimpy Kid 0.25 and Captain Underpants 0.29 are illustrated novels).
-# Comics are taken out of every other genre list; books below the line are not in the comics list.
+# Genres with their own list and no other. A book belongs to one when at least `share` as many
+# readers shelved it under that genre as under its strongest genre; it is then taken out of every
+# other genre list. Books below the line are not in that genre's list at all.
+# - Comics, 0.3: Maus, Saga, Persepolis 1.0, Hellboy 0.48 are comics; Diary of a Wimpy Kid 0.25
+#   and Captain Underpants 0.29 are illustrated novels.
+# - Children, 0.5: Charlotte's Web, Matilda 1.0, The Little Prince 0.81, Narnia 0.52 are children's
+#   books; Alice in Wonderland 0.46, The Lightning Thief 0.35, Harry Potter 0.27 and Treasure
+#   Island 0.20 stay in Fantasy, Classics, ... (and leave the Children list).
+# A book over the line for more than one keeps only the first of them in OWN_LIST_GENRES, so a
+# children's comic (The Arrival) goes to Children and never to Graphic Novels & Comics.
 COMICS_GENRE = "Graphic Novels & Comics"
 COMIC_SHARE = 0.3
+CHILDREN_GENRE = "Children"
+CHILDREN_SHARE = 0.5
+# Comics readers shelve almost every comic under "comics", so for a comic the Children share
+# always looks small. A comic therefore counts as a children's book from a lower line:
+# Amulet 0.46, Roller Girl 0.44, Smile 0.30, Drama 0.24, Bone 0.15 and every Calvin and Hobbes
+# collection (0.14-0.28, so the whole series goes together) go to Children; Avatar 0.11 and
+# The Far Side 0.04 (18 votes) stay in Graphic Novels & Comics.
+CHILDREN_COMICS_SHARE = 0.13
+OWN_LIST_GENRES = [(CHILDREN_GENRE, CHILDREN_SHARE), (COMICS_GENRE, COMIC_SHARE)]   # first wins
 
 # Box sets: a range as series position ("A Song of Ice and Fire, #1-4") or these words in the title
 BOX_SET_TITLE = r"(box(ed)? ?set|collection|omnibus|books? [0-9]+ ?- ?[0-9]+)"
@@ -162,7 +177,7 @@ def _build_all():
     for book_id, genre_id, tag_count in BookGenre.objects.values_list("book_id", "genre_id", "tag_count"):
         if book_id in by_id:
             shelved[book_id][genre_id] = tag_count
-    _separate_comics(shelved)
+    _separate_own_lists(shelved)
     _apply_exclusive_genres(shelved)
     members = defaultdict(list)
     for book_id, genre_counts in shelved.items():
@@ -179,19 +194,28 @@ def _build_all():
     return top, (averages, catalog), genres
 
 
-def _separate_comics(shelved):
-    """Comics go only to the comics list; other books leave it. shelved: {book_id: {genre_id: tag_count}}."""
-    comics = Genre.objects.filter(name=COMICS_GENRE).values_list("pk", flat=True).first()
-    if comics is None:
-        return
+def _separate_own_lists(shelved):
+    """Comics and children's books go only to their own list; other books leave those lists
+    (see OWN_LIST_GENRES). shelved: {book_id: {genre_id: tag_count}}, changed in place."""
+    ids = dict(Genre.objects.filter(name__in=[name for name, _ in OWN_LIST_GENRES]).values_list("name", "pk"))
+    own = [(ids[name], share) for name, share in OWN_LIST_GENRES if name in ids]
     for genre_counts in shelved.values():
-        if comics not in genre_counts:
+        present = [(g, share) for g, share in own if g in genre_counts]
+        if not present:
             continue
-        if genre_counts[comics] >= COMIC_SHARE * max(genre_counts.values()):
-            for genre_id in [g for g in genre_counts if g != comics]:
+        strongest = max(genre_counts.values())
+        belongs = [g for g, share in present if genre_counts[g] >= share * strongest]
+        # a comic counts as a children's book from the lower CHILDREN_COMICS_SHARE line
+        if (ids.get(COMICS_GENRE) in belongs and ids.get(CHILDREN_GENRE) in genre_counts
+                and genre_counts[ids[CHILDREN_GENRE]] >= CHILDREN_COMICS_SHARE * strongest):
+            belongs.insert(0, ids[CHILDREN_GENRE])
+        if belongs:
+            keep = belongs[0]             # OWN_LIST_GENRES order: Children before comics
+            for genre_id in [g for g in genre_counts if g != keep]:
                 del genre_counts[genre_id]
         else:
-            del genre_counts[comics]
+            for g, _ in present:
+                del genre_counts[g]
 
 
 def _apply_exclusive_genres(shelved):
