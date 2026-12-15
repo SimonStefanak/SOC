@@ -582,9 +582,37 @@ class ReadingStatsTests(TestCase):
         self.assertEqual((mar["books"], mar["pages"], mar["pages_p"]), (1, 0, "0.0"))
         self.assertEqual(len(stats["columns"]), 12)
         self.assertEqual(stats["missing_pages"], 1)
-        # 3.5 counts as a 4-star rating
-        self.assertEqual({b["stars"]: b["count"] for b in stats["rating_bars"]}, {5: 1, 4: 2, 3: 0, 2: 0, 1: 0})
+        # each bar is a rating and the half star above: 3.5 counts as 3 (like the Finished filter)
+        self.assertEqual({b["stars"]: b["count"] for b in stats["rating_bars"]}, {5: 1, 4: 1, 3: 1, 2: 0, 1: 0})
         self.assertEqual([(g["name"], g["count"]) for g in stats["genre_bars"]], [("Fantasy", 2), ("Poetry", 1)])
+
+    def test_stats_link_to_lists_and_calendar(self):
+        page = self.client.get(reverse("profile")).content.decode()
+        finished, calendar = reverse("finished"), reverse("calendar")
+        self.assertIn(f'<a href="{finished}">Books finished</a>', page)                     # the tile
+        self.assertIn(f'href="{calendar}#m-{self.year}-01"', page)                          # January's column
+        self.assertNotIn(f'href="{calendar}#m-{self.year}-02"', page)                       # no books: no link
+        self.assertIn(f'href="{finished}?rating=3"', page)                                  # the 3-star row
+        self.assertNotIn(f'href="{finished}?rating=2"', page)                               # empty row
+        self.assertIn(f'href="{finished}?genre=fantasy"', page)
+        # all time: a year column links to its latest month
+        page = self.client.get(reverse("profile") + "?range=all").content.decode()
+        self.assertIn(f'href="{calendar}#m-{self.year - 2}-05"', page)
+        # and the Calendar has those month headings
+        self.assertContains(self.client.get(calendar), f'id="m-{self.year}-01"')
+
+    def test_finished_rating_filter(self):
+        def titles(query):
+            return {e.book.title for e in self.client.get(reverse("finished") + query).context["entries"]}
+        self.assertEqual(titles("?rating=3"), {"B"})             # 3.5
+        self.assertEqual(titles("?rating=4"), {"A"})             # 4
+        self.assertEqual(titles("?rating=1"), {"Old"})
+        self.assertEqual(titles("?rating=9"), {"A", "B", "C", "Old"})   # not an option: ignored
+        self.assertEqual(titles("?rating=3&genre=fantasy"), {"B"})
+        self.assertNotContains(self.client.get(reverse("to_be_read")), 'name="rating"')    # Want has no ratings
+
+    def test_home_genres_link_to_finished(self):
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("finished")}?genre=fantasy"')
 
     def test_all_time_counts_every_year(self):
         stats = self.stats("?range=all")

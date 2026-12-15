@@ -424,6 +424,7 @@ SHELVES = {
         "date_field": "date_finished",   # a DateField, may be empty
         "date_label": "Date finished",
         "card_label": "Finished",
+        "rated": True,                   # offers the rating filter
         "sorts": [
             ("-finished", "Date finished, newest", [F("date_finished").desc(nulls_last=True), "-updated_at"]),
             ("finished", "Date finished, oldest", [F("date_finished").asc(nulls_last=True), "updated_at"]),
@@ -439,6 +440,7 @@ SHELVES = {
         "date_field": "liked_at",        # a DateTimeField
         "date_label": "Date liked",
         "card_label": "Liked",
+        "rated": True,
         "sorts": [
             ("-liked", "Date liked, newest", [F("liked_at").desc(nulls_last=True), "-updated_at"]),
             ("liked", "Date liked, oldest", [F("liked_at").asc(nulls_last=True), "updated_at"]),
@@ -450,6 +452,8 @@ SHELVES = {
     },
 }
 DATE_RANGES = [("7", "Last 7 days"), ("30", "Last 30 days"), ("365", "Last year")]
+RATING_FILTERS = [("5", "★★★★★ 5"), ("4", "★★★★ 4–4.5"), ("3", "★★★ 3–3.5"),
+                  ("2", "★★ 2–2.5"), ("1", "★ 0.5–1.5")]
 
 
 def _shelf_page(request, key):
@@ -477,6 +481,15 @@ def _shelf_page(request, key):
     else:
         genre = ""
 
+    # Rating filter (Finished and Liked): a whole star and the half star above it,
+    # like the Ratings bars on the profile (4 = 4 and 4.5; 1 also takes 0.5)
+    rating = request.GET.get("rating", "") if shelf.get("rated") else ""
+    if rating in dict(RATING_FILTERS):
+        stars = int(rating)
+        entries = entries.filter(rating__gte=Decimal(stars if stars > 1 else 0), rating__lte=Decimal(stars) + Decimal("0.5"))
+    else:
+        rating = ""
+
     sorts = {value: ordering for value, _, ordering in shelf["sorts"]}
     sort = request.GET.get("sort", "")
     if sort not in sorts:
@@ -488,12 +501,13 @@ def _shelf_page(request, key):
         "shelf_key": key,
         "entries": entries,
         "total": on_shelf.count(),
-        "filtered": bool(days or genre),
+        "filtered": bool(days or genre or rating),
         # anything to reset? (a filter, or a sort other than the default)
-        "customised": bool(days or genre or sort != shelf["sorts"][0][0]),
+        "customised": bool(days or genre or rating or sort != shelf["sorts"][0][0]),
         "date_ranges": DATE_RANGES,
         "genres": genres,
-        "selected": {"added": days, "genre": genre, "sort": sort},
+        "rating_filters": RATING_FILTERS if shelf.get("rated") else [],
+        "selected": {"added": days, "genre": genre, "rating": rating, "sort": sort},
     })
 
 
@@ -658,7 +672,9 @@ def calendar(request):
             text = "No dates"
         label = format_date(e.date_finished, "F Y") if e.date_finished else "No finish date"
         if not groups or groups[-1]["label"] != label:
-            groups.append({"label": label, "rows": []})
+            # the anchor lets the profile's chart link straight to a month (#m-2026-11)
+            anchor = f"m-{e.date_finished:%Y-%m}" if e.date_finished else ""
+            groups.append({"label": label, "anchor": anchor, "rows": []})
         groups[-1]["rows"].append({"entry": e, "day": e.date_finished, "dates": text})
 
     return render(request, "books/calendar/index.html", {

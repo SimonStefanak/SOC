@@ -48,6 +48,18 @@
         </select>
       </div>
 
+      {% if rating_filters %}
+      <div class="filters__group">
+        <label class="filters__label sr-only" for="f-rating">Your rating</label>
+        <select class="filters__select" id="f-rating" name="rating">
+          <option value="">Any rating</option>
+          {% for value, label in rating_filters %}
+          <option value="{{ value }}"{% if selected.rating == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
       <div class="filters__group filters__group--wide">
         <label class="filters__label sr-only" for="f-sort">Sort by</label>
         <select class="filters__select" id="f-sort" name="sort">

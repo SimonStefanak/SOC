@@ -165,7 +165,8 @@
     {% if top_genres %}
     <ul class="chips chips--one-row">
       {% for genre in top_genres %}
-      <li><span title="{{ genre.read_count }} book{{ genre.read_count|pluralize }} finished">{{ genre.name }}</span></li>
+      {# opens the Finished list filtered to this genre #}
+      <li><a href="{% url 'finished' %}?genre={{ genre.slug }}" title="{{ genre.read_count }} book{{ genre.read_count|pluralize }} finished">{{ genre.name }}</a></li>
       {% endfor %}
     </ul>
     {% else %}

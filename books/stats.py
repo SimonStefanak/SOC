@@ -63,25 +63,30 @@ def reading_stats(user, scope):
         labels = [(str(y), f"’{y % 100:02d}") for y in keys]
     books_by = dict.fromkeys(keys, 0)
     pages_by = dict.fromkeys(keys, 0)
+    latest = {}       # column -> latest finish date in it (where the Calendar link lands)
     for r in dated:
         k = key_of(r["date_finished"])
         if k in books_by:
             books_by[k] += 1
             pages_by[k] += r["pages"] or 0
+            latest[k] = max(latest.get(k, r["date_finished"]), r["date_finished"])
     most_books, most_pages = max(books_by.values()), max(pages_by.values())
     columns = [
         {
             "label": label, "short": short,
             "books": books_by[k], "books_p": percent(books_by[k], most_books),
             "pages": pages_by[k], "pages_text": short_number(pages_by[k]), "pages_p": percent(pages_by[k], most_pages),
+            # the Calendar's month heading to jump to (a year column: its latest month); none for empty columns
+            "anchor": f"m-{latest[k]:%Y-%m}" if k in latest else "",
         }
         for k, (label, short) in zip(keys, labels)
     ]
 
-    # ---- how the ratings spread over 1-5 stars (half stars round up: 3.5 counts as 4) ----
+    # ---- how the ratings spread over 1-5 stars: each bar is that rating and the half star above
+    # (4 = 4 and 4.5; 1 also takes 0.5), the same groups as the rating filter on the Finished page ----
     spread = dict.fromkeys(range(5, 0, -1), 0)
     for rating in ratings:
-        spread[max(1, int(rating + Decimal("0.5")))] += 1
+        spread[min(5, max(1, int(rating)))] += 1
     most_rated = max(spread.values())
     rating_bars = [{"stars": n, "glyphs": "★" * n, "count": c, "p": percent(c, most_rated)} for n, c in spread.items()]
 
@@ -92,7 +97,7 @@ def reading_stats(user, scope):
         .order_by("-n", "name")[:5]
     )
     most_genre = genres[0].n if genres else 0
-    genre_bars = [{"name": g.name, "count": g.n, "p": percent(g.n, most_genre)} for g in genres]
+    genre_bars = [{"name": g.name, "slug": g.slug, "count": g.n, "p": percent(g.n, most_genre)} for g in genres]
 
     return {
         "scope": scope,

@@ -66,7 +66,8 @@
     </div>
 
     <ul class="tiles">
-      <li class="tile"><strong>{{ stats.tiles.books|thousands }}</strong><span>Books finished</span></li>
+      {# the whole tile is a link to the Finished list (the link's ::after covers the tile) #}
+      <li class="tile tile--link"><strong>{{ stats.tiles.books|thousands }}</strong><a href="{% url 'finished' %}">Books finished</a></li>
       <li class="tile"><strong>{{ stats.tiles.pages|thousands }}</strong><span>Pages read</span></li>
       <li class="tile">
         {% if stats.tiles.avg_rating is not None %}
@@ -102,14 +103,16 @@
       </div>
       <div class="panel panel--chart">
         <div class="months" style="--cols: {{ stats.columns|length }}">
+          {# a column with books links to its month in the Calendar (a year column: its latest month) #}
+          {% url 'calendar' as calendar_url %}
           {% for col in stats.columns %}
-          <div class="months__col">
+          {% if col.anchor %}<a class="months__col months__col--link" href="{{ calendar_url }}#{{ col.anchor }}" aria-label="{{ col.label }}: {{ col.books }} book{{ col.books|pluralize }}, open in Calendar">{% else %}<div class="months__col">{% endif %}
             <span class="months__plot">
               <span class="months__bar chart__books-only{% if not col.books %} months__bar--zero{% endif %}" style="--p: {{ col.books_p }}%"><span class="months__n">{% if col.books %}{{ col.books }}{% endif %}</span></span>
               <span class="months__bar chart__pages-only{% if not col.pages %} months__bar--zero{% endif %}" style="--p: {{ col.pages_p }}%"><span class="months__n" title="{{ col.pages|thousands }} pages">{% if col.pages %}{{ col.pages_text }}{% endif %}</span></span>
             </span>
             <span class="months__m"><span class="months__long">{{ col.label }}</span><span class="months__short" aria-hidden="true">{{ col.short }}</span></span>
-          </div>
+          {% if col.anchor %}</a>{% else %}</div>{% endif %}
           {% endfor %}
         </div>
         {% if stats.missing_pages %}
@@ -124,7 +127,8 @@
         <div class="panel">
           <ul class="bars">
             {% for bar in stats.rating_bars %}
-            <li><span class="bars__stars" role="img" aria-label="{{ bar.stars }} star{{ bar.stars|pluralize }}">{{ bar.glyphs }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></li>
+            {# each row with books opens the Finished list filtered to that rating and the half star above #}
+            <li>{% if bar.count %}<a class="bars__link" href="{% url 'finished' %}?rating={{ bar.stars }}">{% endif %}<span class="bars__stars" role="img" aria-label="{{ bar.stars }} star{{ bar.stars|pluralize }}">{{ bar.glyphs }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span>{% if bar.count %}</a>{% endif %}</li>
             {% endfor %}
           </ul>
         </div>
@@ -136,7 +140,7 @@
           {% if stats.genre_bars %}
           <ul class="bars">
             {% for bar in stats.genre_bars %}
-            <li><span class="bars__name">{{ bar.name }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></li>
+            <li><a class="bars__link" href="{% url 'finished' %}?genre={{ bar.slug }}"><span class="bars__name">{{ bar.name }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></a></li>
             {% endfor %}
           </ul>
           {% else %}
