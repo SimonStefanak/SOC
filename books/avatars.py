@@ -56,3 +56,37 @@ def make_avatar(upload):
     out = BytesIO()
     image.save(out, format="WEBP", quality=85, method=6)   # a brand-new file: no metadata
     return ContentFile(out.getvalue())
+
+
+# ---- Covers sent with "Add a missing book" (BookRequest.cover) ----
+# The same idea as the avatar: never keep the uploaded file, draw a new one from its pixels.
+# A cover keeps its shape (no square crop), it is only shrunk to fit COVER_BOX.
+COVER_BOX = (600, 900)                # pixels, at most this wide and this tall
+COVER_MAX_BYTES = 2 * 1024 * 1024     # 2 MB, as the form says
+COVER_FORMATS = {"JPEG", "PNG"}
+
+
+def make_cover(upload):
+    """Check an uploaded cover and return a ContentFile with a clean WebP, at most
+    600 x 900 and without any metadata. Raises ValidationError if it can't be used."""
+    if upload.size > COVER_MAX_BYTES:
+        raise ValidationError("That image is over 2 MB.")
+    try:
+        upload.seek(0)
+        image = Image.open(upload)
+        if image.format not in COVER_FORMATS:
+            raise ValidationError("Please choose a JPG or PNG.")
+        width, height = image.size
+        if width * height > MAX_PIXELS:
+            raise ValidationError("That image has too many pixels. Please pick a smaller one.")
+        image.load()
+    except ValidationError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError, ValueError):
+        raise ValidationError("That file isn't an image we can read.")
+
+    image = ImageOps.exif_transpose(image).convert("RGB")     # covers don't need transparency
+    image.thumbnail(COVER_BOX, Image.Resampling.LANCZOS)      # only ever shrinks, keeps the shape
+    out = BytesIO()
+    image.save(out, format="WEBP", quality=85, method=6)
+    return ContentFile(out.getvalue())

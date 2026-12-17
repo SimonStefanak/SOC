@@ -1284,9 +1284,9 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 .diary-head { padding: 30px 0 24px; }
 .diary-head__inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 
-/* the list: a full-width coal band; the header and the rows share a 1240px column */
+/* the list: a full-width coal band; the header and the rows share the page column (--content-w, as on every other page) */
 .diary { flex: 1; padding: 16px 0 13px; background: var(--coal); }
-.diary__inner { width: min(100% - 2 * var(--gutter), 1240px); margin-inline: auto; }
+.diary__inner { width: min(100% - 2 * var(--gutter), var(--content-w)); margin-inline: auto; }   /* same width as .container */
 
 /* day | cover | book | review excerpt | dates | rating + heart */
 .diary__head,
@@ -1666,7 +1666,6 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
   translate: -50% 0;
   background: var(--slate);
 }
-.diary { --rule-w: 1240px; }
 
 /* =========================================================
    Text pages (data sources, privacy; later about)
@@ -2188,3 +2187,168 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 
 /* the Calendar's month headings are link targets: keep them clear of the sticky top bar */
 .diary__group[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
+
+/* =========================================================
+   Admin-only nav links (Community, Feedback). Desktop: two more links in the main nav,
+   set off by a thin divider. Phones: the tab bar is full, so they sit in the top bar.
+   ========================================================= */
+li:not(.nav__staff-item) + .nav__staff-item { padding-left: 20px; border-left: 1px solid var(--rule); }
+.nav__staff { display: none; }
+@media (max-width: 760px) {
+  .nav__staff { display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); font-weight: 600; }
+  .nav__staff a { padding: 4px 0; border-bottom: 2px solid transparent; color: var(--text); text-decoration: none; }
+  .nav__staff a[aria-current="page"] { border-bottom-color: currentColor; color: var(--text-strong); }
+}
+
+/* =========================================================
+   Admin Feedback page (staff/feedback.html): four sections of what readers sent
+   ========================================================= */
+.inbox .container { max-width: 860px; }
+.inbox__jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
+.inbox__jump a { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--slate); color: var(--text); font-size: var(--fs-md); font-weight: 600; text-decoration: none; }
+.inbox__jump a:hover { background: var(--neutral); color: var(--text-strong); }
+.inbox__jump span,
+.inbox__title span { color: var(--text-muted); font-weight: 400; }
+.inbox__section { margin-top: 36px; scroll-margin-top: calc(var(--nav-h) + 16px); }
+.inbox__title { margin: 0 0 12px; font-size: var(--fs-section); font-weight: 700; color: var(--text-strong); }
+.inbox__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.inbox__item { padding: 18px 20px; border-radius: var(--radius-xl); background: var(--slate); }
+.inbox__item.is-handled { opacity: 0.6; }
+.inbox__message { margin: 0; font-size: var(--fs-body); line-height: 22px; color: var(--text); overflow-wrap: anywhere; }
+.inbox__detail { margin: 6px 0 0; font-size: var(--fs-md); color: var(--text-muted); overflow-wrap: anywhere; }
+.inbox__detail a,
+.inbox__meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.inbox__meta { margin: 12px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.inbox__handled { color: var(--gold); font-weight: 600; }
+.inbox__book { display: flex; gap: 16px; align-items: flex-start; }
+.inbox__cover { flex: none; width: 64px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover; background: var(--coal); }
+.inbox__cover--none { display: grid; place-items: center; font-size: 11px; color: var(--text-muted); text-align: center; }
+.inbox__book-title { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--text-strong); }
+.inbox__book-author { margin: 2px 0 0; font-size: var(--fs-body); color: var(--text); }
+.inbox__empty,
+.inbox__more { margin: 0; font-size: var(--fs-md); color: var(--text-muted); }
+.inbox__more { margin-top: 10px; }
+.add__error { margin: 20px 0 0; }
+/* the admin Feedback tabs: the open section is filled, like the other switches */
+.inbox__jump a[aria-current="page"] { background: var(--mist); color: var(--gold-ink); }
+.inbox__jump a[aria-current="page"] span { color: var(--gold-ink); opacity: 0.7; }
+.inbox__section { margin-top: 24px; }
+
+/* =========================================================
+   Community (admins only, staff/community.html)
+   From the "Community" mockup. It reuses the profile's stats parts (tiles, panels, the
+   month chart, bars); colours follow the rest of the site: grey cards on the dark page.
+   The bars are grey (--steel), not gold: gold means "yours", grey means "everyone's".
+   ========================================================= */
+.community { flex: 1; padding: 42px 0 72px; }
+.community__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: 22px; }
+.community__title { margin: 0; font-size: var(--fs-h1); font-weight: 700; line-height: 1.1; color: var(--text-strong); }
+.community .months__bar:not(.months__bar--zero),
+.community .bars__track > span { background: var(--steel); }
+.community__foot { margin: 32px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text-muted); }
+
+/* four tiles a row; the second row carries a small note under each label */
+.tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 0; }
+.tiles--notes { margin-top: 24px; }
+.tile em { display: block; margin-top: 6px; font-size: var(--fs-sm); font-style: normal; line-height: 16px; color: var(--text-muted); }
+
+/* a section label with its own switches on the right */
+.stats__head--label { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); padding-top: 0; margin-top: 35px; }
+.stats__head--label .stats__label { margin: 0 0 13px; }
+.stats__head--label .seg { margin-bottom: 13px; }
+.stats__toggles { display: flex; gap: 16px; }
+.community .stats__pair .stats__label { margin-top: 39px; }
+.panel__note { margin: 16px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text-muted); }
+.panel--bars { padding: 13px 25px; }
+.months__n small { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+
+/* the chart switches: every variant is in the page, the checked radios pick which one shows */
+.cs-chart,
+.cs-year,
+.cswitch--growth .cs-growth-books { display: none; }   /* beats .line { display: grid } below */
+.cswitch--finished:not(:has(.cs-reader-radio:checked)):not(:has(.cs-year-radio:checked)) .cs-month-total,
+.cswitch--finished:has(.cs-reader-radio:checked):not(:has(.cs-year-radio:checked)) .cs-month-reader,
+.cswitch--finished:not(:has(.cs-reader-radio:checked)):has(.cs-year-radio:checked) .cs-year-total,
+.cswitch--finished:has(.cs-reader-radio:checked):has(.cs-year-radio:checked) .cs-year-reader { display: grid; }
+.cswitch--finished:has(.cs-year-radio:checked) .cs-year { display: inline; }
+.cswitch--finished:has(.cs-year-radio:checked) .cs-month { display: none; }
+.cswitch--growth:has(.cs-books-radio:checked) .cs-growth-books { display: grid; }
+.cswitch--growth:has(.cs-books-radio:checked) .cs-growth-readers { display: none; }
+/* the "Per reader" note only matters when Per reader is on */
+.cswitch--finished:not(:has(.cs-reader-radio:checked)) .panel__note { display: none; }
+
+/* rating spread: ten half-star columns */
+.months--spread { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 9px; }
+.months--spread .months__plot { height: 150px; margin-top: 0; }
+
+/* ---- growth line (the SVG coordinates come ready from books/community.py) ---- */
+/* the scale column on the left, then the chart; the date row below is pushed in by the same width */
+.line { --axis: 48px; display: grid; grid-template-columns: var(--axis) minmax(0, 1fr); }
+.line__y { position: relative; height: 180px; }
+.line__y span { position: absolute; right: 12px; transform: translateY(-50%); font-size: var(--fs-sm); line-height: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.line__plot { position: relative; }
+.line svg { display: block; width: 100%; height: 180px; }
+/* a dot with a bigger invisible hit area around it; the tip shows on hover, keyboard focus or tap */
+.line__dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--steel); cursor: default; outline: none; }
+.line__dot::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+.line__dot:hover, .line__dot:focus-visible, .line__dot:focus { box-shadow: 0 0 0 4px rgb(200 211 224 / 0.25); }
+.line__tip { position: absolute; bottom: calc(100% + 10px); left: 50%; z-index: 2; display: none; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: var(--neutral); box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); font-size: var(--fs-sm); line-height: 16px; color: var(--text); white-space: nowrap; text-align: center; pointer-events: none; }
+.line__tip strong { font-size: var(--fs-md); color: var(--text-strong); }
+.line__tip small { display: block; font-size: 11px; color: var(--text-muted); }
+.line__dot:hover .line__tip, .line__dot:focus .line__tip { display: block; }
+/* the first and last tips would stick out of the card, so they open towards the inside */
+.line__dot:first-of-type .line__tip { left: -6px; transform: none; }
+.line__dot:last-of-type .line__tip { right: -6px; left: auto; transform: none; }
+.line__grid line { stroke: var(--rule); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.line__area { fill: rgb(200 211 224 / 0.08); }
+.line__path { fill: none; stroke: var(--steel); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* the points sit at slot centres, so the labels use the same slots */
+.line__x { margin-left: var(--axis, 48px); display: grid; grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr)); margin-top: 10px; font-size: var(--fs-sm); line-height: 14px; color: var(--text-muted); text-align: center; }
+
+/* ---- the two ranked tables ---- */
+.panel--table { padding: 12px 24px 8px; }
+.rank-table { margin: 0; padding: 0; list-style: none; }
+.rank-table li { display: grid; grid-template-columns: 34px 42px minmax(0, 1fr) 80px 104px; align-items: center; height: 63px; border-bottom: 1px solid var(--rule); }
+.rank-table li:last-child { border-bottom: 0; }
+.rank-table--wide .rank-table li { grid-template-columns: 34px 42px minmax(0, 1fr) 80px; }
+.rank-table li > span:nth-child(n + 4) { font-size: var(--fs-body); text-align: right; color: var(--text-strong); }
+.rank-table li.rank-table__head { height: 24px; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); }
+.rank-table__head > span { font-size: inherit; color: inherit; }
+.rank-table__head > span:first-child { grid-column: 1 / 4; text-align: left; }
+.rank-table__no { font-size: var(--fs-md); color: var(--text-muted); }
+.rank-table__cover { --cover-w: 28px; border: 0; border-radius: 2px; background: var(--neutral); }
+.rank-table__book { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-md); line-height: 17px; color: var(--text); }
+.rank-table__book strong { overflow: hidden; font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 700; line-height: 19px; white-space: nowrap; text-overflow: ellipsis; color: var(--text-strong); }
+.rank-table__book:hover strong { text-decoration: underline; }
+
+@media (max-width: 1000px) {
+  .community .tiles--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 760px) {
+  .community { padding: 28px 0 40px; }
+  .community__head { flex-wrap: wrap; row-gap: var(--space-3); margin-bottom: 18px; }
+  .community__title { font-size: 34px; }
+  .community .tiles--4 { gap: 12px; }
+  .tiles--notes { margin-top: 12px; }
+  .stats__head--label { flex-wrap: wrap; row-gap: var(--space-3); margin-top: 28px; }
+  .stats__head--label .stats__label { margin: 0 0 10px; }
+  .community .stats__pair .stats__label { margin: 28px 0 10px; }
+  /* the profile's 5-tile row stretches its last tile; four tiles fill two rows evenly */
+  .community .tiles--4 li:last-child { grid-column: auto; }
+  .stats__toggles { flex-wrap: wrap; gap: 10px; }
+  .stats__head--label .seg { margin-bottom: 10px; }
+  .months__n small { display: none; }          /* no room for the average on a phone */
+  .months--spread { gap: 3px; }
+  .panel--bars { padding: 8px 16px; }
+  /* the line squashes sideways: smaller dots, a narrower scale, every other date */
+  .line { --axis: 36px; }
+  .line__x { margin-left: 36px; }
+  .line__dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+  .line__x span:nth-child(even) { visibility: hidden; }
+  .panel--table { padding: 8px 16px; }
+  .rank-table li { grid-template-columns: 22px 34px minmax(0, 1fr) 52px 62px; height: 56px; }
+  .rank-table li.rank-table__head { font-size: 10px; letter-spacing: 0; }
+  .rank-table--wide .rank-table li { grid-template-columns: 22px 34px minmax(0, 1fr) 54px; }
+}
+/* the year after "Books finished per month" looks like the other label notes */
+.stats__label-note { margin-left: 6px; font-weight: 400; text-transform: none; }

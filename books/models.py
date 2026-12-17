@@ -233,6 +233,42 @@ class Report(models.Model):
         return f"{self.get_kind_display()} from {self.user} on {self.created:%d.%m.%Y}"
 
 
+def book_request_cover_path(request, filename):
+    """Where a cover sent with "Add a missing book" is stored, inside MEDIA_ROOT.
+    A random name, like the avatars (see avatar_path)."""
+    return f"book-requests/{uuid.uuid4().hex}.webp"
+
+
+class BookRequest(models.Model):
+    """A book a reader asked to add ("Add a missing book"). Shown to admins on the admin
+    Feedback page under "Missing books"; an admin checks it before the book joins the catalog."""
+
+    # CASCADE like Report: deleting an account removes what the reader sent
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="book_requests")
+    title = models.CharField(max_length=500)
+    author = models.CharField(max_length=255)
+    series = models.CharField(max_length=255, blank=True)
+    series_number = models.PositiveIntegerField(null=True, blank=True)
+    isbn = models.CharField("ISBN", max_length=13, blank=True)
+    # a clean WebP made by avatars.make_cover(), never the uploaded file itself
+    cover = models.ImageField(upload_to=book_request_cover_path, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    handled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created"]
+
+    def __str__(self):
+        return f"{self.title} by {self.author} (from {self.user})"
+
+
+# Deleting a request (or the account it belongs to) deletes its cover file too
+@receiver(post_delete, sender=BookRequest)
+def delete_book_request_cover(sender, instance, **kwargs):
+    if instance.cover:
+        instance.cover.delete(save=False)
+
+
 class BookList(models.Model):
     """A published list of books (e.g. the Guardian's 100 best books of the 21st century),
     loaded from a CSV in books/data/lists/ by `manage.py import_lists`."""

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
 
-from .avatars import make_avatar
+from .avatars import make_avatar, make_cover
 from .models import Report, UserBook
 
 
@@ -175,11 +175,9 @@ class ReportForm(forms.ModelForm):
 
 
 class MissingBookForm(forms.Form):
-    """"Add a missing book". For now the view only checks the form and throws the data
-    away; later each request will be saved for an admin to check before the book joins
-    the catalog."""
+    """"Add a missing book". A valid form is saved as a BookRequest (views.add_book), which
+    admins see on the admin Feedback page under "Missing books"."""
 
-    COVER_MAX_BYTES = 2 * 1024 * 1024
 
     title = forms.CharField(max_length=500, error_messages={"required": "Enter the book's title."})
     author = forms.CharField(max_length=255, error_messages={"required": "Enter the author."})
@@ -207,14 +205,10 @@ class MissingBookForm(forms.Form):
         return isbn
 
     def clean_cover(self):
+        """The cover is checked and redrawn by make_cover() (books/avatars.py), so a valid
+        form already holds the clean WebP to save, never the uploaded file."""
         cover = self.cleaned_data.get("cover")
-        if cover:
-            if cover.size > self.COVER_MAX_BYTES:
-                raise forms.ValidationError("That image is over 2 MB.")
-            # ImageField has already opened it with Pillow, so this is the real format
-            if getattr(cover, "image", None) and cover.image.format not in ("JPEG", "PNG"):
-                raise forms.ValidationError("Please choose a JPG or PNG.")
-        return cover
+        return make_cover(cover) if cover else None
 
     def clean(self):
         cleaned = super().clean()

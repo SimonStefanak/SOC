@@ -2,8 +2,8 @@
 {% block title %}Add a missing book{% endblock %}
 
 {% comment %} Add a missing book (views.add_book, forms.MissingBookForm).
-   For now the form is only checked: nothing is saved or sent. Later each request will go
-   to an admin to check before the book joins the catalog. Logged-in only.
+   A valid form is saved as a BookRequest, which admins see on the admin Feedback page
+   (staff/feedback.html, "Missing books"). Logged-in only.
    The cover drop zone and its preview are in site.js; without JavaScript the zone is
    still a <label>, so clicking it opens the file picker. {% endcomment %}
 {% block content %}
@@ -16,9 +16,8 @@
     <p class="add__lead">Couldn&rsquo;t find it in search? Add the basics and, once it&rsquo;s been checked,
       it will join the catalog, so you can put it on your shelf.</p>
     <div class="report__done add__done" role="status">
-      <h2>Thanks, that looks good</h2>
-      <p>Book requests aren&rsquo;t being collected yet, so nothing was saved this time. Soon every
-        request will go to an admin, who checks it before the book joins the catalog.</p>
+      <h2>Thanks, that&rsquo;s been sent</h2>
+      <p>An admin will check it, and once it&rsquo;s approved the book joins the catalog.</p>
       <div class="add__actions">
         <a class="btn-ghost" href="{% url 'add_book' %}">Add another</a>
         <a class="btn-link" href="{% url 'search' %}">Back to search</a>
@@ -28,6 +27,8 @@
     <p class="add__lead">Couldn&rsquo;t find it in search? Add the basics and, once it&rsquo;s been checked,
       it will join the catalog, so you can put it on your shelf.</p>
 
+    {# errors about the whole form (the daily limit), above it like on the Feedback page #}
+    {% if form.non_field_errors %}<p class="form-error add__error" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
     <form class="add__form" method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
 

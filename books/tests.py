@@ -1159,8 +1159,9 @@ class SearchTests(TestCase):
         self.assertContains(response, f'<a class="search-hero__home" href="{reverse("search")}">Search</a>', html=True)
 
 
+@override_settings(MEDIA_ROOT=MEDIA_TMP)
 class AddBookTests(TestCase):
-    """Add a missing book: checked, but for now nothing is saved or sent."""
+    """Add a missing book: checked, then saved as a BookRequest for admins."""
 
     def setUp(self):
         self.user = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
@@ -1185,14 +1186,42 @@ class AddBookTests(TestCase):
         search = self.client.get(reverse("search"), {"q": "nothing like this"})
         self.assertContains(search, f'{self.url}?title=nothing%20like%20this')
 
-    def test_valid_request_is_not_saved(self):
+    def test_valid_request_is_saved_for_admins(self):
+        from PIL import Image
+        from .models import BookRequest
         books = Book.objects.count()
         response = self.client.post(self.url, {"title": " The  Old Man ", "author": "Ernest Hemingway ,Someone",
-                                               "series": "", "isbn": "978-0-684-80122-3",
-                                               "cover": self.image()})
+                                               "series": "Sea", "series_number": "2", "isbn": "978-0-684-80122-3",
+                                               "cover": self.image(size=(1200, 1800))})
         self.assertRedirects(response, f"{self.url}?sent=1")
-        self.assertEqual(Book.objects.count(), books)              # nothing joins the catalog yet
-        self.assertContains(self.client.get(response.url), "nothing was saved")
+        self.assertEqual(Book.objects.count(), books)              # it joins the catalog only once approved
+        self.assertContains(self.client.get(response.url), "An admin will check it")
+        req = BookRequest.objects.get()
+        self.assertEqual((req.user, req.title, req.author, req.series, req.series_number, req.isbn),
+                         (self.user, "The Old Man", "Ernest Hemingway, Someone", "Sea", 2, "9780684801223"))
+        # the cover was redrawn: a WebP under a random name, shrunk to fit 600 x 900
+        self.assertRegex(req.cover.name, r"^book-requests/[0-9a-f]{32}\.webp$")
+        with Image.open(req.cover.path) as cover:
+            self.assertEqual((cover.format, cover.size), ("WEBP", (600, 900)))
+        # deleting the account deletes the request and its cover file
+        path = req.cover.path
+        self.user.delete()
+        self.assertFalse(BookRequest.objects.exists())
+        self.assertFalse(os.path.exists(path))
+
+    def test_without_cover(self):
+        from .models import BookRequest
+        self.client.post(self.url, {"title": "T", "author": "A"})
+        self.assertFalse(BookRequest.objects.get().cover)
+
+    def test_daily_limit(self):
+        from .models import BookRequest
+        from .views import REPORTS_PER_DAY
+        for i in range(REPORTS_PER_DAY):
+            BookRequest.objects.create(user=self.user, title=f"T{i}", author="A")
+        response = self.client.post(self.url, {"title": "One more", "author": "A"})
+        self.assertContains(response, "a lot of books today")
+        self.assertEqual(BookRequest.objects.count(), REPORTS_PER_DAY)
 
     def test_checks(self):
         response = self.client.post(self.url, {"title": "", "author": "", "series_number": "2", "isbn": "12345"})
@@ -1214,3 +1243,161 @@ class AddBookTests(TestCase):
         big = SimpleUploadedFile("big.png", buffer.getvalue(), content_type="image/png")
         response = self.client.post(self.url, {"title": "T", "author": "A", "cover": big})
         self.assertIn("over 2 MB", str(response.context["form"].errors))
+
+
+class StaffPagesTests(TestCase):
+    """Community and Feedback (admin): only admins (is_staff) see the links and can open the pages."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user("boss", "boss@example.com", "s3cret-pass-123", is_staff=True)
+        self.reader = User.objects.create_user("reader", "reader@example.com", "s3cret-pass-123")
+        self.pages = [reverse("staff_community"), reverse("staff_feedback")]
+
+    def test_admin_sees_links_and_pages(self):
+        self.client.force_login(self.admin)
+        home = self.client.get(reverse("home"))
+        for url in self.pages:
+            self.assertContains(home, f'href="{url}"')
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertContains(self.client.get(self.pages[0]), '<h1 class="community__title">Community</h1>', html=True)
+
+    def test_reader_gets_404_and_no_links(self):
+        self.client.force_login(self.reader)
+        home = self.client.get(reverse("home"))
+        for url in self.pages:
+            self.assertNotContains(home, url)
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_logged_out_gets_404(self):
+        for url in self.pages:
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_feedback_sections_are_separate_pages(self):
+        from .models import BookRequest
+        Report.objects.create(user=self.reader, kind="bug", message="Button broken", page_url="https://booklog.sk/book/1/")
+        Report.objects.create(user=self.reader, kind="idea", message="Dark mode please")
+        Report.objects.create(user=self.reader, kind="other", message="Just saying hi")
+        BookRequest.objects.create(user=self.reader, title="Lost Novel", author="Someone", isbn="9780684801223")
+        self.client.force_login(self.admin)
+        everything = ["Button broken", "Dark mode please", "Lost Novel", "Just saying hi"]
+        for key, shown in zip(["bugs", "ideas", "missing-books", "other"], everything):
+            page = self.client.get(reverse("staff_feedback_section", args=[key]))
+            self.assertContains(page, shown)
+            for other in everything:
+                if other != shown:
+                    self.assertNotContains(page, other)                  # only its own section
+            self.assertContains(page, f'href="{reverse("staff_feedback_section", args=[key])}" aria-current="page"')
+        # /staff/feedback/ opens Bugs; the tabs show every section's count
+        page = self.client.get(reverse("staff_feedback"))
+        self.assertContains(page, "Button broken")
+        self.assertEqual([s["count"] for s in page.context["sections"]], [1, 1, 1, 1])
+        missing = self.client.get(reverse("staff_feedback_section", args=["missing-books"]))
+        self.assertContains(missing, "ISBN 9780684801223")
+        self.assertContains(missing, reverse("admin:books_bookrequest_change", args=[BookRequest.objects.get().pk]))
+        self.assertContains(self.client.get(reverse("staff_feedback_section", args=["bugs"])), "https://booklog.sk/book/1/")
+        self.assertEqual(self.client.get("/staff/feedback/nope/").status_code, 404)
+        # readers can't open a section either
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.get(reverse("staff_feedback_section", args=["ideas"])).status_code, 404)
+
+    def test_sent_from_the_forms_lands_here(self):
+        self.client.force_login(self.reader)
+        self.client.post(reverse("feedback"), {"kind": "idea", "message": "More lists"})
+        self.client.post(reverse("add_book"), {"title": "Missing One", "author": "Writer"})
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("staff_feedback_section", args=["ideas"])), "More lists")
+        self.assertContains(self.client.get(reverse("staff_feedback_section", args=["missing-books"])), "Missing One")
+
+    def test_public_feedback_form_still_works(self):
+        self.client.force_login(self.reader)
+        self.assertContains(self.client.get(reverse("feedback")), "Send report")
+
+
+class CommunityStatsTests(TestCase):
+    """The admin Community page: numbers about all readers together (books/community.py)."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user("boss", "boss@example.com", "s3cret-pass-123", is_staff=True)
+        self.readers = [User.objects.create_user(f"r{i}", f"r{i}@example.com", "s3cret-pass-123") for i in range(4)]
+        self.today = timezone.localdate()
+
+    def shelve(self, user, book, status="read", rating=None, **extra):
+        return UserBook.objects.create(user=user, book=book, status=status,
+                                       rating=Decimal(str(rating)) if rating is not None else None, **extra)
+
+    def test_page_renders_with_stats(self):
+        book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.shelve(self.readers[0], book, rating=4.5, date_started=self.today, date_finished=self.today,
+                    pages=412, review_text="Great")
+        self.shelve(self.readers[1], book, status="to_read")
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("staff_community"))
+        self.assertEqual(page.status_code, 200)
+        tiles = page.context["stats"]["tiles"]
+        self.assertEqual(tiles["readers"], 5)              # 4 readers + the admin
+        self.assertEqual(tiles["shelved"], 2)
+        self.assertEqual((tiles["ratings"], tiles["reviews"]), (1, 1))
+        self.assertEqual(tiles["finish_rate"], 100)        # the only started book was finished
+        self.assertEqual(tiles["days_median"], 1)          # started and finished the same day = 1 day
+        self.assertEqual(tiles["pages_average"], 412)
+        self.assertEqual(tiles["want_median"], "0.5")      # 2 shelvers: 0 and 1 on the want list
+        self.assertContains(page, "Dune")
+        self.assertEqual(page.context["stats"]["spread"][8]["count"], 1)   # the 4½ bar
+
+    def test_unknown_range_falls_back_to_all(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("staff_community") + "?range=nope").context["stats"]["scope"], "all")
+        self.assertEqual(self.client.get(reverse("staff_community") + "?range=year").context["stats"]["scope"], "year")
+
+    def test_best_books_need_three_ratings_and_are_weighted(self):
+        from .community import community_stats
+        two_fives = Book.objects.create(title="Two fives", author="A")
+        solid = Book.objects.create(title="Solid", author="B")
+        for user in self.readers[:2]:
+            self.shelve(user, two_fives, rating=5)
+        for user, r in zip(self.readers, [4.5, 4.5, 4, 4.5]):
+            self.shelve(user, solid, rating=r)
+        best = community_stats("all")["best"]
+        self.assertEqual([row["book"] for row in best], [solid])   # 2 ratings are not enough
+        self.assertEqual(best[0]["ratings"], 4)
+        # site average = 27.5 / 6 = 4.583; (4 * 4.375 + 3 * 4.583) / 7 = 4.46
+        self.assertEqual(best[0]["score"], "4.46")
+
+    def test_most_wanted_counts_readers(self):
+        from .community import community_stats
+        popular = Book.objects.create(title="Popular", author="A")
+        other = Book.objects.create(title="Other", author="B")
+        for user in self.readers[:3]:
+            self.shelve(user, popular, status="to_read")
+        self.shelve(self.readers[0], other, status="to_read")
+        wanted = community_stats("all")["wanted"]
+        self.assertEqual([(w["book"], w["readers"]) for w in wanted], [(popular, 3), (other, 1)])
+
+    def test_finished_chart_per_reader_is_a_median(self):
+        from .community import community_stats
+        for i, user in enumerate(self.readers[:3]):
+            for n in range(i + 1):                 # readers finish 1, 2 and 3 books this month
+                self.shelve(user, Book.objects.create(title=f"B{i}{n}", author="A"), date_finished=self.today)
+        month = community_stats("all")["finished"]["month"]
+        this = month["total"][self.today.month - 1]
+        self.assertEqual(this["value"], 6)
+        self.assertEqual(month["reader"][self.today.month - 1]["text"], "2")
+
+    def test_empty_site_still_renders(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("staff_community") + "?range=month")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["stats"]["best"], [])
+
+    def test_growth_chart_has_a_scale_and_hover_numbers(self):
+        from .community import community_stats, nice_scale
+        self.assertEqual(nice_scale(48), (20, 60))
+        self.assertEqual(nice_scale(396), (100, 400))
+        self.assertEqual(nice_scale(3), (1, 3))
+        self.assertEqual(nice_scale(0), (1, 1))
+        readers = community_stats("all")["growth"]["series"]["readers"]
+        self.assertEqual([t["value"] for t in readers["ticks"]], [0, 2, 4, 6])   # 5 accounts
+        self.assertEqual(readers["dots"][-1]["value"], 5)
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("staff_community"))
+        self.assertContains(page, '<span class="line__tip"><strong>5</strong> readers', html=False)

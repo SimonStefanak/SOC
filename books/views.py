@@ -9,7 +9,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -22,7 +22,7 @@ from .forms import (
     ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, BookGenre, BookList, Genre, Profile, Report, UserBook
+from .models import Book, BookGenre, BookList, BookRequest, Genre, Profile, Report, UserBook
 from .stats import reading_stats
 from .recommend import MIN_TASTE_BOOKS, cached_recommendations
 from .search import find_books, find_series, load_books, normalize
@@ -816,13 +816,23 @@ REPORTS_PER_DAY = 10   # enough for any honest reader; stops one account floodin
 
 @login_required
 def add_book(request):
-    """Add a missing book. For now the form is only checked and nothing is kept or sent:
-    a valid request just shows the confirmation. Later this is where it will be saved
-    for an admin to check (approve -> the book joins the catalog)."""
+    """Add a missing book. A valid request is saved as a BookRequest, which admins see on
+    the admin Feedback page under "Missing books" (views.staff_feedback)."""
     if request.method == "POST":
         form = MissingBookForm(request.POST, request.FILES)
+        recent = BookRequest.objects.filter(user=request.user, created__gte=timezone.now() - timedelta(days=1))
+        if recent.count() >= REPORTS_PER_DAY:
+            form.add_error(None, "You've sent a lot of books today. Please try again tomorrow.")
         if form.is_valid():
-            # nothing is saved yet (see the docstring)
+            data = form.cleaned_data
+            book_request = BookRequest(
+                user=request.user, title=data["title"], author=data["author"], series=data["series"],
+                series_number=data["series_number"], isbn=data["isbn"],
+            )
+            if data["cover"]:
+                # the clean WebP from make_cover(); the name is replaced by a random one
+                book_request.cover.save("cover.webp", data["cover"], save=False)
+            book_request.save()
             return redirect(f"{request.path}?sent=1")      # POST/redirect/GET, like Feedback
     else:
         # "Add it" from an empty search passes what was searched as the title
@@ -860,4 +870,64 @@ def feedback(request):
         "form": form,
         "sent": request.method == "GET" and "sent" in request.GET,
         "kind": form["kind"].value() or Report.Kind.BUG,
+    })
+
+
+
+# ---------- Admin-only pages (Community, Feedback) ----------
+# Only for admins: users with is_staff (the "Staff status" box in the Django admin; every
+# superuser has it). Everyone else, logged in or not, gets a 404, as if the pages didn't exist,
+# so nobody learns they are there. Their nav links are only rendered for admins (base.html).
+
+def staff_only(view):
+    """Like @login_required, but for admins, and a 404 instead of a login page for everyone else."""
+    from functools import wraps
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not (request.user.is_authenticated and request.user.is_active and request.user.is_staff):
+            raise Http404
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+@staff_only
+def staff_community(request):
+    """Community stats (admins only): numbers about all readers together, worked out in
+    books/community.py. ?range=month|year|all picks the range (All time by default)."""
+    from .community import community_stats
+    return render(request, "books/staff/community.html", {"stats": community_stats(request.GET.get("range", "all"))})
+
+
+STAFF_FEEDBACK_LIMIT = 100    # newest items shown on a section's page; older ones are in the Django admin
+
+
+def _feedback_sections():
+    """The four sections of the admin Feedback pages, in tab order, each with all its items
+    (newest first). Bugs, Ideas and Other are Reports from the public Feedback form
+    (views.feedback); Missing books are BookRequests from "Add a missing book" (views.add_book)."""
+    reports = Report.objects.select_related("user")
+    return [
+        {"key": "bugs", "title": "Bugs", "items": reports.filter(kind=Report.Kind.BUG)},
+        {"key": "ideas", "title": "Ideas", "items": reports.filter(kind=Report.Kind.IDEA)},
+        {"key": "missing-books", "title": "Missing books", "items": BookRequest.objects.select_related("user")},
+        {"key": "other", "title": "Other", "items": reports.filter(kind=Report.Kind.OTHER)},
+    ]
+
+
+@staff_only
+def staff_feedback(request, section="bugs"):
+    """Feedback (admins only): one page per section (/staff/feedback/<section>/), with tabs
+    to switch. The tabs show every section's count; only the open section's items are loaded."""
+    sections = _feedback_sections()
+    current = next((s for s in sections if s["key"] == section), None)
+    if current is None:
+        raise Http404
+    for s in sections:
+        s["count"] = s["items"].count()
+    return render(request, "books/staff/feedback.html", {
+        "sections": sections,
+        "section": current,
+        "items": current["items"][:STAFF_FEEDBACK_LIMIT],
+        "limit": STAFF_FEEDBACK_LIMIT,
     })

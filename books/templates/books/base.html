@@ -41,10 +41,23 @@
         <li><a href="{{ finished_url }}"{% if request.path == finished_url %} aria-current="page"{% endif %}>Finished</a></li>
         {% url 'liked' as liked_url %}
         <li><a href="{{ liked_url }}"{% if request.path == liked_url %} aria-current="page"{% endif %}>Liked</a></li>
+        {# admins only: these links aren't even in the page for anyone else (see views.staff_only) #}
+        {% if user.is_staff %}
+        {% url 'staff_community' as community_url %}{% url 'staff_feedback' as staff_feedback_url %}
+        <li class="nav__staff-item"><a href="{{ community_url }}"{% if request.path == community_url %} aria-current="page"{% endif %}>Community</a></li>
+        <li class="nav__staff-item"><a href="{{ staff_feedback_url }}"{% if staff_feedback_url in request.path %} aria-current="page"{% endif %}>Feedback</a></li>
+        {% endif %}
       </ul>
     </nav>
 
     <div class="nav__actions">
+      {# phones: the main links are in the tab bar, which is full, so admins get theirs up here #}
+      {% if user.is_staff %}
+      <ul class="nav__staff">
+        <li><a href="{% url 'staff_community' %}"{% if request.path == community_url %} aria-current="page"{% endif %}>Community</a></li>
+        <li><a href="{% url 'staff_feedback' %}"{% if staff_feedback_url in request.path %} aria-current="page"{% endif %}>Feedback</a></li>
+      </ul>
+      {% endif %}
       <a class="nav__icon" href="{% url 'search' %}" aria-label="Search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
       </a>

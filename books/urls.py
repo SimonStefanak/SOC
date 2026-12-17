@@ -20,6 +20,10 @@ urlpatterns = [
     path("privacy/", TemplateView.as_view(template_name="books/pages/privacy.html"), name="privacy"),
     path("feedback/", views.feedback, name="feedback"),
     path("add-book/", views.add_book, name="add_book"),
+    # admins only (views.staff_only): everyone else gets a 404
+    path("staff/community/", views.staff_community, name="staff_community"),
+    path("staff/feedback/", views.staff_feedback, name="staff_feedback"),     # opens Bugs
+    path("staff/feedback/<slug:section>/", views.staff_feedback, name="staff_feedback_section"),
     path("accounts/register/", views.register, name="register"),
     path("want/", views.to_be_read, name="to_be_read"),
     # old address of the Want page, kept so existing links and bookmarks still work

@@ -9,7 +9,7 @@
     <article class="doc">
 
       <h1 class="doc__title">Privacy</h1>
-      <p class="doc__updated">Last updated: 11.12.2026</p>
+      <p class="doc__updated">Last updated: 17.12.2026</p>
       <p class="doc__lead">booklog.sk is a non-commercial school project run by &Scaron;imon
         &Scaron;tefa&ncaron;&aacute;k. This page explains what data the site stores about you,
         why, and what you can do about it.</p>
@@ -38,6 +38,9 @@
       <ul>
         <li>When you send a report from the <a href="{% url 'feedback' %}">feedback page</a>, the
           site stores your message, the page you reported, your browser type and the time.</li>
+        <li>When you <a href="{% url 'add_book' %}">add a missing book</a>, the site stores what you
+          typed (title, author, series, ISBN), the cover picture if you sent one, and the time.
+          The picture is redrawn without any hidden data such as location.</li>
       </ul>
 
       <h3>Security data</h3>
@@ -82,12 +85,12 @@
       <ul>
         <li>To provide the service you signed up for: your account and your reading diary.</li>
         <li>To keep the site and your account secure: the login logs.</li>
-        <li>To fix bugs and improve the site: feedback reports.</li>
+        <li>To fix bugs and improve the site: feedback reports and missing-book requests.</li>
       </ul>
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data and feedback reports: until you delete your account.</li>
+        <li>Account data, feedback reports and missing-book requests: until you delete your account.</li>
       </ul>
 
       <h2>Your rights</h2>
@@ -95,7 +98,7 @@
       <ul>
         <li>Change or remove your data at any time in your <a href="{% url 'edit_profile' %}">profile settings</a>.</li>
         <li>Delete your account. This permanently removes your profile, shelves, ratings,
-          reviews, feedback reports and profile picture.</li>
+          reviews, feedback reports, missing-book requests and profile picture.</li>
         <li>Ask for a copy of your data, or ask any question about it, by writing to
           <a href="mailto:sstefanak6@gmail.com">sstefanak6@gmail.com</a>.</li>
         <li>Complain to the Slovak data protection authority (&Uacute;rad na ochranu osobn&yacute;ch

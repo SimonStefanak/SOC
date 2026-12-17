@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Book, BookGenre, BookList, BookListEntry, Genre, Profile, Report, Series, UserBook
+from .models import Book, BookGenre, BookList, BookListEntry, BookRequest, Genre, Profile, Report, Series, UserBook
 
 
 class BookGenreInline(admin.TabularInline):
@@ -40,6 +40,19 @@ class ProfileAdmin(admin.ModelAdmin):
     # read-only: a picture uploaded here would skip books/avatars.make_avatar()
     readonly_fields = ("avatar",)
     list_filter = ("theme",)
+
+
+@admin.register(BookRequest)
+class BookRequestAdmin(admin.ModelAdmin):
+    """Missing books readers sent ("Add a missing book"): tick "handled" once checked."""
+
+    list_display = ("created", "title", "author", "user", "handled")
+    list_filter = ("handled", "created")
+    list_editable = ("handled",)
+    search_fields = ("title", "author", "isbn", "user__username")
+    # what the reader sent stays as they sent it; the cover is read-only like avatars,
+    # because a file uploaded here would skip avatars.make_cover()
+    readonly_fields = ("user", "title", "author", "series", "series_number", "isbn", "cover", "created")
 
 
 @admin.register(Report)

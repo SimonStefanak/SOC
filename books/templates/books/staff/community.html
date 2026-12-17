@@ -1,0 +1,178 @@
+{% extends "books/base.html" %}
+{% load book_extras %}
+{% block title %}Community{% endblock %}
+
+{% comment %} Community stats (admins only, views.staff_community). Every number is about all readers
+   together and comes from books/community.py; the template only prints them and uses the
+   ready-made percentages ("p") as bar sizes. The range switch at the top is a GET form (site.js
+   sends it on change); the chart switches (Total / Per reader, Month / Year, Readers / Books added)
+   are plain radios that CSS follows with :has, so they need no reload and no JavaScript.
+   Built from the "Community" mockup; colours follow the rest of the site (grey cards on the dark
+   page), with grey bars instead of gold: gold means "yours", grey means "everyone's". {% endcomment %}
+{% block content %}
+{% with t=stats.tiles %}
+<section class="community">
+  <div class="container">
+
+    <div class="community__head">
+      <h1 class="community__title">Community</h1>
+      <form class="seg seg--radio" method="get" aria-label="Range" data-autosubmit>
+        <label><input type="radio" name="range" value="month"{% if stats.scope == "month" %} checked{% endif %}>This month</label>
+        <label><input type="radio" name="range" value="year"{% if stats.scope == "year" %} checked{% endif %}>This year</label>
+        <label><input type="radio" name="range" value="all"{% if stats.scope == "all" %} checked{% endif %}>All time</label>
+        <noscript><button type="submit" class="btn-pill">Show</button></noscript>
+      </form>
+    </div>
+
+    <ul class="tiles tiles--4">
+      <li class="tile"><strong>{{ t.readers|thousands }}</strong><span>Readers</span>{% if stats.scope != "all" %}<em>joined in this range</em>{% endif %}</li>
+      <li class="tile"><strong>{{ t.shelved|thousands }}</strong><span>Books on shelves</span>{% if stats.scope != "all" %}<em>added in this range</em>{% endif %}</li>
+      <li class="tile"><strong>{{ t.ratings|thousands }}</strong><span>Ratings</span></li>
+      <li class="tile"><strong>{{ t.reviews|thousands }}</strong><span>Reviews</span></li>
+    </ul>
+
+    <ul class="tiles tiles--4 tiles--notes">
+      <li class="tile"><strong>{% if t.finish_rate is not None %}{{ t.finish_rate }}%{% else %}–{% endif %}</strong><span>Finish rate</span><em>of books started</em></li>
+      <li class="tile"><strong>{% if t.days_median is not None %}{{ t.days_median }}<small>day{{ t.days_median|pluralize }}</small>{% else %}–{% endif %}</strong><span>Time to finish</span><em>median, both dates known</em></li>
+      <li class="tile"><strong>{% if t.want_median is not None %}{{ t.want_median }}<small>books</small>{% else %}–{% endif %}</strong><span>Want list size</span><em>{% if t.want_average is not None %}median &middot; average {{ t.want_average }}{% else %}nobody has shelved a book yet{% endif %}</em></li>
+      <li class="tile"><strong>{% if t.pages_average is not None %}{{ t.pages_average|thousands }}<small>pages</small>{% else %}–{% endif %}</strong><span>Pages per book</span><em>from {{ t.pages_books }} book{{ t.pages_books|pluralize }} with pages entered</em></li>
+    </ul>
+
+    {# ---- books finished: Total / Per reader x Month / Year, four ready-drawn charts, CSS shows one ---- #}
+    <div class="cswitch cswitch--finished">
+      <div class="stats__head stats__head--label">
+        <h2 class="stats__label">Books finished <span class="cs-month">per month</span><span class="cs-year">per year</span><span class="cs-month stats__label-note">{{ stats.year }}</span></h2>
+        <div class="stats__toggles">
+          <div class="seg seg--radio" role="radiogroup" aria-label="Count">
+            <label><input type="radio" name="fin-mode" value="total" checked>Total</label>
+            <label><input type="radio" name="fin-mode" value="reader" class="cs-reader-radio">Per reader</label>
+          </div>
+          <div class="seg seg--radio" role="radiogroup" aria-label="Span">
+            <label><input type="radio" name="fin-span" value="month" checked>Month</label>
+            <label><input type="radio" name="fin-span" value="year" class="cs-year-radio">Year</label>
+          </div>
+        </div>
+      </div>
+      <div class="panel panel--chart">
+        {% for span, modes in stats.finished.items %}{% for mode, cols in modes.items %}
+        <div class="months cs-chart cs-{{ span }}-{{ mode }}" style="--cols: {{ cols|length }}">
+          {% for col in cols %}
+          <div class="months__col">
+            <span class="months__plot"><span class="months__bar{% if not col.value %} months__bar--zero{% endif %}" style="--p: {{ col.p }}%"{% if col.average %} title="median {{ col.text }}, average {{ col.average }}"{% endif %}>{% if col.text %}<span class="months__n">{{ col.text }}{% if col.average and col.average != col.text %}<small> · {{ col.average }}</small>{% endif %}</span>{% endif %}</span></span>
+            <span class="months__m"><span class="months__long">{{ col.label }}</span><span class="months__short" aria-hidden="true">{{ col.short }}</span></span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}{% endfor %}
+        <p class="panel__note">Per reader shows the median among readers who finished a book then, with the
+          average next to it: a few heavy readers would pull the average up.</p>
+      </div>
+    </div>
+
+    <div class="stats__pair">
+      <div>
+        <h2 class="stats__label">Rating distribution <span>{{ stats.rated|thousands }} rating{{ stats.rated|pluralize }}</span></h2>
+        <div class="panel panel--chart">
+          <div class="months months--spread">
+            {% for bar in stats.spread %}
+            <div class="months__col" title="{{ bar.count }} rating{{ bar.count|pluralize }} of {{ bar.label }}">
+              <span class="months__plot"><span class="months__bar{% if not bar.count %} months__bar--zero{% endif %}" style="--p: {{ bar.p }}%"></span></span>
+              <span class="months__m">{{ bar.label }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="stats__label">Most read genres <span>finished books</span></h2>
+        <div class="panel panel--bars">
+          {% if stats.genres %}
+          <ul class="bars">
+            {% for bar in stats.genres %}
+            <li><span class="bars__name">{{ bar.name }}</span><span class="bars__track"><span style="--p: {{ bar.p }}%"></span></span><span class="bars__n">{{ bar.count }}</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="stats__empty">No finished books in this range yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# ---- growth since launch: running totals per week, readers or books added ---- #}
+    {% if stats.growth %}{% with g=stats.growth %}
+    <div class="cswitch cswitch--growth">
+      <div class="stats__head stats__head--label">
+        <h2 class="stats__label">Growth since launch <span>total, per week</span></h2>
+        <div class="seg seg--radio" role="radiogroup" aria-label="Series">
+          <label><input type="radio" name="growth" value="readers" checked>Readers</label>
+          <label><input type="radio" name="growth" value="books" class="cs-books-radio">Books added</label>
+        </div>
+      </div>
+      <div class="panel panel--chart">
+        {% for key, s in g.series.items %}
+        <div class="line cs-growth-{{ key }}">
+          {# left: the number scale; each label sits at its gridline's height #}
+          <div class="line__y" aria-hidden="true">{% for t in s.ticks %}<span style="top: {{ t.top }}%">{{ t.value|thousands }}</span>{% endfor %}</div>
+          <div class="line__plot">
+            <svg viewBox="0 0 {{ g.width }} {{ g.height }}" preserveAspectRatio="none" role="img"
+                 aria-label="{% if key == 'readers' %}Readers{% else %}Books added to shelves{% endif %} each week since launch, rising from {{ s.first }} to {{ s.last }}">
+              <g class="line__grid">{% for t in s.ticks %}<line x1="0" y1="{{ t.y }}" x2="{{ g.width }}" y2="{{ t.y }}"/>{% endfor %}</g>
+              <path class="line__area" d="{{ s.area }}"/>
+              <polyline class="line__path" points="{{ s.line }}"/>
+            </svg>
+            {# the dots: hover (or tap on a phone) shows the number for that week #}
+            {% for d in s.dots %}
+            <span class="line__dot" tabindex="0" style="left: {{ d.left }}%; top: {{ d.top }}%">
+              <span class="line__tip"><strong>{{ d.value|thousands }}</strong> {% if key == 'readers' %}reader{{ d.value|pluralize }}{% else %}book{{ d.value|pluralize }}{% endif %}<small>week of {{ d.week }}</small></span>
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        <div class="line__x" style="--cols: {{ g.count }}">{% for label in g.labels %}<span>{{ label }}</span>{% endfor %}</div>
+      </div>
+    </div>
+    {% endwith %}{% endif %}
+
+    <div class="stats__pair">
+      <div>
+        <h2 class="stats__label">Best books by BookLog readers <span>weighted rating &middot; at least {{ stats.min_ratings }} ratings</span></h2>
+        <div class="panel panel--table">
+          {% if stats.best %}
+          <ul class="rank-table">
+            <li class="rank-table__head" aria-hidden="true"><span>Book</span><span>Ratings</span><span>Rating</span></li>
+            {% for row in stats.best %}
+            <li><span class="rank-table__no">{{ forloop.counter }}</span>{% include "books/staff/_rank_book.html" with book=row.book %}<span>{{ row.ratings }}</span><span>{{ row.score }} &#9733;</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="stats__empty">No book has {{ stats.min_ratings }} ratings in this range yet.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <h2 class="stats__label">Most wanted <span>most often on want lists</span></h2>
+        <div class="panel panel--table rank-table--wide">
+          {% if stats.wanted %}
+          <ul class="rank-table">
+            <li class="rank-table__head" aria-hidden="true"><span>Book</span><span>Readers</span></li>
+            {% for row in stats.wanted %}
+            <li><span class="rank-table__no">{{ forloop.counter }}</span>{% include "books/staff/_rank_book.html" with book=row.book %}<span>{{ row.readers }}</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="stats__empty">Nobody has a book on their want list in this range yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <p class="community__foot">Ratings and reviews have no date of their own, so "This month" and "This year"
+      count them by when the shelf entry was last changed.</p>
+  </div>
+</section>
+{% endwith %}
+{% endblock %}

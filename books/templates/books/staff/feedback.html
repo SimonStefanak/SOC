@@ -1,0 +1,59 @@
+{% extends "books/base.html" %}
+{% block title %}Feedback{% endblock %}
+
+{% comment %} Feedback for admins (views.staff_feedback): one page per section, with tabs to switch.
+   Bugs, Ideas and Other are Reports from the public Feedback form (pages/feedback.html);
+   Missing books are BookRequests from "Add a missing book" (pages/add_book.html).
+   "Open in admin" leads to the Django admin, where an item can be ticked as handled. {% endcomment %}
+{% block content %}
+<section class="doc-page inbox">
+  <div class="container">
+    <h1 class="doc__title">Feedback</h1>
+
+    {# one tab per section, each with its count; the open one is marked #}
+    <nav class="inbox__jump" aria-label="Sections">
+      {% for s in sections %}
+      <a href="{% url 'staff_feedback_section' s.key %}"{% if s.key == section.key %} aria-current="page"{% endif %}>{{ s.title }} <span>{{ s.count }}</span></a>
+      {% endfor %}
+    </nav>
+
+    <section class="inbox__section" aria-labelledby="section-title">
+      <h2 class="inbox__title" id="section-title">{{ section.title }} <span>{{ section.count }}</span></h2>
+
+      {% if items %}
+      <ul class="inbox__list">
+        {% for item in items %}
+        <li class="inbox__item{% if item.handled %} is-handled{% endif %}">
+          {% if section.key == "missing-books" %}
+          {# a missing book: what the reader typed, plus the cover if they sent one #}
+          <div class="inbox__book">
+            {% if item.cover %}<img class="inbox__cover" src="{{ item.cover.url }}" alt="Cover sent for {{ item.title }}" loading="lazy">
+            {% else %}<span class="inbox__cover inbox__cover--none" aria-hidden="true">No cover</span>{% endif %}
+            <div>
+              <p class="inbox__book-title">{{ item.title }}</p>
+              <p class="inbox__book-author">{{ item.author }}</p>
+              {% if item.series %}<p class="inbox__detail">Series: {{ item.series }}{% if item.series_number %} #{{ item.series_number }}{% endif %}</p>{% endif %}
+              {% if item.isbn %}<p class="inbox__detail">ISBN {{ item.isbn }}</p>{% endif %}
+            </div>
+          </div>
+          {% else %}
+          <p class="inbox__message">{{ item.message|linebreaksbr }}</p>
+          {% if item.page_url %}<p class="inbox__detail">Page: <a href="{{ item.page_url }}" rel="nofollow">{{ item.page_url }}</a></p>{% endif %}
+          {% endif %}
+
+          <p class="inbox__meta">
+            <span>{{ item.user.username }}</span> &middot; <time datetime="{{ item.created|date:'c' }}">{{ item.created|date:"j M Y, H:i" }}</time>
+            {% if item.handled %} &middot; <span class="inbox__handled">Handled</span>{% endif %}
+            &middot; <a href="{% if section.key == 'missing-books' %}{% url 'admin:books_bookrequest_change' item.pk %}{% else %}{% url 'admin:books_report_change' item.pk %}{% endif %}">Open in admin</a>
+          </p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if section.count > limit %}<p class="inbox__more">Showing the newest {{ limit }} of {{ section.count }}. The rest are in the Django admin.</p>{% endif %}
+      {% else %}
+      <p class="inbox__empty">Nothing here yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}
