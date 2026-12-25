@@ -1,0 +1,19 @@
+{% extends "books/base.html" %}
+{% block title %}{{ series.name }}{% endblock %}
+
+{% block content %}
+{# Every book of one series, in reading order. Opened from search and from a book page. #}
+<section class="shelf-page catalog-page">
+  <div class="container">
+    <div class="catalog-head">
+      <div>
+        <h1 class="catalog-head__title">{{ series.name }}</h1>
+        <p class="catalog-head__meta">Series · {{ books|length }} book{{ books|length|pluralize }} · by
+          {% for name in authors|slice:":3" %}<a class="link" href="{% url 'author' name %}">{{ name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if authors|length > 3 %} and others{% endif %}</p>
+      </div>
+    </div>
+
+    {% include "books/catalog/_grid.html" with books=books in_series=True %}
+  </div>
+</section>
+{% endblock %}

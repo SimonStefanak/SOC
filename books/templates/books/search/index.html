@@ -27,6 +27,25 @@
     <p class="search-results__fix">Showing results for <strong>{{ corrected }}</strong>.
       <a class="link" href="?q={{ query|urlencode }}&amp;exact=1">Search instead for “{{ query }}”</a></p>
     {% endif %}
+    {% if matches %}
+    {# authors and series whose name matches: each opens a page with all their books #}
+    <ul class="match-cards" aria-label="Authors and series">
+      {% for m in matches %}
+      <li>
+        <a class="match-card" href="{{ m.url }}">
+          <span class="match-card__icon match-card__icon--{{ m.kind }}" aria-hidden="true">
+            {% if m.kind == "author" %}<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            {% else %}<svg viewBox="0 0 24 24"><path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.6l3.8-1 3.7 15.3-3.8 1z"/></svg>{% endif %}
+          </span>
+          <span class="match-card__text">
+            <strong>{{ m.name }}</strong>
+            <span>{% if m.kind == "author" %}Author{% else %}Series{% endif %} · {{ m.books }} book{{ m.books|pluralize }}</span>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     <p class="search-results__count">{{ total }} result{{ total|pluralize }} for “{{ corrected|default:query }}”</p>
     {% endwith %}
 

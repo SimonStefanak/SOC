@@ -178,3 +178,26 @@ def find_series(query, limit=2):
             if len(found) == limit:
                 break
     return found
+
+
+def find_authors(query, limit=2):
+    """Authors whose name contains every word of the query (each word starting a word of
+    the name), most-read first. Like find_series: the list of authors (name, books, how
+    much they're read) is built once and kept in memory with the typo dictionary."""
+    words = normalize(query).split()
+    if not words:
+        return []
+    vocab = _vocabulary()
+    if "authors" not in vocab:
+        from django.db.models import Count, Sum
+        from .models import Book
+        rows = (Book.objects.values("author").annotate(readers=Sum("goodreads_ratings_count"), count=Count("id"))
+                .order_by("-readers").values_list("author", "readers", "count"))
+        vocab["authors"] = [(name, " " + normalize(name), readers or 0, count) for name, readers, count in rows if name]
+    found = []
+    for name, clean, readers, count in vocab["authors"]:
+        if all(f" {w}" in clean for w in words):
+            found.append({"name": name, "readers": readers, "books": count})
+            if len(found) == limit:
+                break
+    return found

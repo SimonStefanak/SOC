@@ -1,0 +1,20 @@
+{% comment %} The card grid of the Author and Series pages (same cards as the Want / Finished shelves).
+   The third line depends on the page: on a series page the book's place in it, on an
+   author page its series (or year). Both end with the catalogue rating. {% endcomment %}
+{% load book_extras %}
+<ul class="shelf-grid">
+  {% for book in books %}
+  <li>
+    <article class="tbr-card">
+      <a class="tbr-card__link" href="{% url 'book' book.pk %}">
+        <div class="cover tbr-card__cover" style="view-transition-name: cover-{{ book.pk }}">
+          {% if book.image_url %}<img src="{{ book.image_url }}" alt="" loading="lazy">{% else %}Cover{% endif %}
+        </div>
+        <h2 class="tbr-card__title" title="{{ book.title }}">{{ book.title|short_title }}</h2>
+        <p class="tbr-card__author">{{ book.author }}</p>
+        <p class="tbr-card__added"><span class="tbr-card__where">{% if in_series %}{% if book.series_position %}Book {{ book.series_position }}{% elif book.original_publication_year is not None %}{{ book.original_publication_year|pub_year }}{% endif %}{% elif book.series_id %}{{ book.series.name }}{% if book.series_position %} #{{ book.series_position }}{% endif %}{% elif book.original_publication_year is not None %}{{ book.original_publication_year|pub_year }}{% endif %}</span>{% if book.goodreads_avg_rating %}<span class="tbr-card__public">★ {{ book.goodreads_avg_rating|floatformat:1 }}</span>{% endif %}</p>
+      </a>
+    </article>
+  </li>
+  {% endfor %}
+</ul>

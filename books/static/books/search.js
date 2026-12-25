@@ -1,5 +1,5 @@
 /* Search suggestions: a dropdown under the search box that fills as you type.
-   It asks search_suggest (views.py) for up to two series and six books, with the same
+   It asks search_suggest (views.py) for up to two authors, two series and six books, with the same
    accent and typo tolerance as the search page. Keyboard: arrow keys move through the
    items, Enter opens the highlighted one (or searches as usual), Esc closes. */
 (function () {
@@ -47,13 +47,26 @@
   function render(data, query) {
     box.textContent = "";
     items = [];
-    if (!data.books.length && !data.series.length) { open(false); return; }
+    var authors = data.authors || [];
+    if (!data.books.length && !data.series.length && !authors.length) { open(false); return; }
 
     if (data.corrected) {
       var fix = el("p", "suggest__fix", "Showing results for ");
       fix.appendChild(el("strong", null, data.corrected));
       box.appendChild(fix);
     }
+    // authors and series open their own page with all their books
+    authors.forEach(function (a) {
+      var link = option(a.url, "suggest__item--series suggest__item--author");
+      var icon = el("span", "suggest__icon");
+      icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
+      link.appendChild(icon);
+      var text = el("span", "suggest__text");
+      text.appendChild(el("span", "suggest__title", a.name));
+      text.appendChild(el("span", "suggest__meta", "Author · " + a.books + " book" + (a.books === 1 ? "" : "s")));
+      link.appendChild(text);
+      box.appendChild(link);
+    });
     data.series.forEach(function (s) {
       var link = option(s.url, "suggest__item--series");
       var icon = el("span", "suggest__icon");

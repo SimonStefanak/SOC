@@ -1401,3 +1401,63 @@ class CommunityStatsTests(TestCase):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("staff_community"))
         self.assertContains(page, '<span class="line__tip"><strong>5</strong> readers', html=False)
+
+
+class AuthorAndSeriesPageTests(TestCase):
+    """Search finds authors and series; each has its own page with all its books."""
+
+    def setUp(self):
+        from .models import Series
+        from .search import _vocab
+        _vocab.clear()                       # the author and series lists are kept in memory
+        self.saga = Series.objects.create(name="Earthsea Cycle")
+        self.second = Book.objects.create(title="The Tombs of Atuan", author="Ursula K. Le Guin",
+                                          series=self.saga, series_position="2", goodreads_ratings_count=50)
+        self.first = Book.objects.create(title="A Wizard of Earthsea", author="Ursula K. Le Guin",
+                                         series=self.saga, series_position="1", goodreads_ratings_count=90)
+        self.other = Book.objects.create(title="The Dispossessed", author="Ursula K. Le Guin", goodreads_ratings_count=70)
+        Book.objects.create(title="Dune", author="Frank Herbert")
+
+    def tearDown(self):
+        from .search import _vocab
+        _vocab.clear()
+
+    def test_author_page_lists_their_books_most_read_first(self):
+        page = self.client.get(reverse("author", args=["Ursula K. Le Guin"]))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(list(page.context["page"].object_list), [self.first, self.other, self.second])
+        self.assertContains(page, "Author · 3 books")
+        self.assertNotContains(page, "Dune")
+        self.assertContains(page, "Earthsea Cycle #1")          # series shown on the card
+        self.assertEqual(self.client.get(reverse("author", args=["Nobody"])).status_code, 404)
+
+    def test_author_name_with_a_slash(self):
+        Book.objects.create(title="Two names", author="Misty Paquette / Misty Provencher")
+        url = reverse("author", args=["Misty Paquette / Misty Provencher"])
+        self.assertContains(self.client.get(url), "Two names")
+
+    def test_series_page_is_in_reading_order(self):
+        page = self.client.get(reverse("series", args=[self.saga.pk]))
+        self.assertEqual(page.context["books"], [self.first, self.second])
+        self.assertContains(page, "Book 1")
+        self.assertContains(page, reverse("author", args=["Ursula K. Le Guin"]))
+        self.assertEqual(self.client.get(reverse("series", args=[9999])).status_code, 404)
+
+    def test_search_shows_author_and_series_cards(self):
+        page = self.client.get(reverse("search"), {"q": "le guin"})
+        self.assertEqual([m["kind"] for m in page.context["matches"]], ["author"])
+        self.assertContains(page, f'href="{reverse("author", args=["Ursula K. Le Guin"])}"')
+        page = self.client.get(reverse("search"), {"q": "earthsea"})
+        self.assertContains(page, f'href="{reverse("series", args=[self.saga.pk])}"')
+
+    def test_suggestions_link_to_the_pages(self):
+        data = self.client.get(reverse("search_suggest"), {"q": "ursula"}).json()
+        self.assertEqual(data["authors"], [{"kind": "author", "name": "Ursula K. Le Guin", "books": 3,
+                                            "url": reverse("author", args=["Ursula K. Le Guin"])}])
+        data = self.client.get(reverse("search_suggest"), {"q": "earthsea"}).json()
+        self.assertEqual(data["series"][0]["url"], reverse("series", args=[self.saga.pk]))
+
+    def test_book_page_links_author_and_series(self):
+        page = self.client.get(reverse("book", args=[self.first.pk]))
+        self.assertContains(page, f'href="{reverse("author", args=["Ursula K. Le Guin"])}"')
+        self.assertContains(page, f'href="{reverse("series", args=[self.saga.pk])}"')

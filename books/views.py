@@ -22,10 +22,10 @@ from .forms import (
     ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, BookGenre, BookList, BookRequest, Genre, Profile, Report, UserBook
+from .models import Book, BookGenre, BookList, BookRequest, Genre, Profile, Report, Series, UserBook
 from .stats import reading_stats
 from .recommend import MIN_TASTE_BOOKS, cached_recommendations
-from .search import find_books, find_series, load_books, normalize
+from .search import find_authors, find_books, find_series, load_books, normalize
 from .rankings import best_in_genre, genre_covers, rank_scores, top_100
 
 
@@ -138,6 +138,7 @@ def search(request):
     query = request.GET.get("q", "").strip()[:200]
     exact = request.GET.get("exact") == "1"
     page = corrected = None
+    matches = []        # authors and series whose name matches: cards that open their page
     if query:
         digits = query.replace("-", "").replace(" ", "")
         if re.fullmatch(r"\d{9}[\dXx]|\d{13}", digits):  # looks like an ISBN-10 or ISBN-13
@@ -148,6 +149,8 @@ def search(request):
             ids, corrected = find_books(query, fix_typos=not exact)
             page = Paginator(ids, 24).get_page(request.GET.get("page"))
             page.object_list = load_books(list(page.object_list))   # only this page's books
+            if page.number == 1:
+                matches = _author_and_series_links(corrected or query, SEARCH_LINKS)
     # with nothing searched yet, the page shows the lists as cover stacks: the Top 100 first,
     # then the published lists. Each stack is the list's first three books that have a cover.
     lists = None
@@ -172,7 +175,7 @@ def search(request):
         used = {book.pk for card in lists for book in card["covers"]}   # don't repeat row 1's covers
         genre_cards = _genre_cards(_relevant_genres(request.user, GENRE_CARDS), used)
     return render(request, "books/search/index.html", {
-        "query": query, "page": page, "corrected": corrected, "exact": exact,
+        "query": query, "page": page, "corrected": corrected, "exact": exact, "matches": matches,
         "lists": lists, "genre_cards": genre_cards})
 
 
@@ -186,9 +189,9 @@ def search_suggest(request):
     if len(normalize(query)) < 2:
         return JsonResponse({"corrected": None, "series": [], "books": []})
     ids, corrected = find_books(query)
-    search_url = reverse("search")
-    series = [{"name": s["name"], "books": s["books"], "url": f"{search_url}?{urlencode({'q': s['name']})}"}
-              for s in find_series(corrected or query)]
+    links = _author_and_series_links(corrected or query, 2)
+    authors = [m for m in links if m["kind"] == "author"]
+    series = [m for m in links if m["kind"] == "series"]
     books = [{
         "title": book.title,
         "author": book.author,
@@ -198,7 +201,41 @@ def search_suggest(request):
         "cover": book.small_image_url or book.image_url,
         "url": reverse("book", args=[book.pk]),
     } for book in load_books(ids[:SUGGESTIONS])]
-    return JsonResponse({"corrected": corrected, "series": series, "books": books, "total": len(ids)})
+    return JsonResponse({"corrected": corrected, "authors": authors, "series": series, "books": books,
+                         "total": len(ids)})
+
+
+SEARCH_LINKS = 3     # author cards and series cards above the search results (up to 3 of each)
+AUTHOR_PAGE = 40     # books per page on an author's page
+
+
+def _author_and_series_links(query, limit):
+    """Authors and series whose name matches the query, each with the address of its page.
+    Used by the suggestions dropdown and by the cards above the search results."""
+    authors = [{"kind": "author", "name": a["name"], "books": a["books"], "url": reverse("author", args=[a["name"]])}
+               for a in find_authors(query, limit)]
+    series = [{"kind": "series", "name": s["name"], "books": s["books"], "url": reverse("series", args=[s["id"]])}
+              for s in find_series(query, limit)]
+    return authors + series
+
+
+def author(request, name):
+    """Every book by one author (the exact name as the catalogue writes it), most-read first."""
+    books = Book.objects.filter(author=name).select_related("series").order_by("-goodreads_ratings_count", "title")
+    page = Paginator(books, AUTHOR_PAGE).get_page(request.GET.get("page"))
+    if not page.paginator.count:
+        raise Http404("No books by that author")
+    return render(request, "books/catalog/author.html", {"name": name, "page": page})
+
+
+def series(request, series_id):
+    """Every book of one series, in reading order (#1, #2, ... then box sets, then the rest)."""
+    one_series = get_object_or_404(Series, pk=series_id)
+    books = sorted(one_series.books.all(), key=_series_order)
+    if not books:
+        raise Http404("This series has no books")
+    authors = list(dict.fromkeys(book.author for book in books))     # in order, no repeats
+    return render(request, "books/catalog/series.html", {"series": one_series, "books": books, "authors": authors})
 
 
 GENRE_CARDS = 5     # genre lists shown on the search page; the rest are behind "See all"

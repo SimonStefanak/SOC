@@ -1,0 +1,28 @@
+{% extends "books/base.html" %}
+{% block title %}{{ name }}{% endblock %}
+
+{% block content %}
+{% comment %} Every book by one author, most-read first. Opened from search (a card above the results
+   or the dropdown) and from the author's name on a book page. {% endcomment %}
+<section class="shelf-page catalog-page">
+  <div class="container">
+    <div class="catalog-head">
+      <span class="catalog-head__avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+      <div>
+        <h1 class="catalog-head__title">{{ name }}</h1>
+        <p class="catalog-head__meta">Author · {{ page.paginator.count }} book{{ page.paginator.count|pluralize }}</p>
+      </div>
+    </div>
+
+    {% include "books/catalog/_grid.html" with books=page.object_list in_series=False %}
+
+    {% if page.has_other_pages %}
+    <nav class="pager" aria-label="Pages">
+      {% if page.has_previous %}<a class="btn-ghost" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      <span class="pager__info">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn-ghost" href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

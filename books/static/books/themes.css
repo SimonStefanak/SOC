@@ -116,7 +116,7 @@ html[data-theme] ::selection { background: rgb(var(--t-accent-rgb) / 0.55); }
    sits straight on a page keeps the theme's normal text colours.
    Cards, panels and switches are the page/"hero" colour instead, so they use the "ink" colours. */
 html[data-theme] :is(.current, .tbr-card, .theme-card, .review, .review-form textarea.is-saved:not(:focus),
-                     .tile, .panel, .btn-pill, .seg, .report__done, .doc--card, .shelf__status button::after) {
+                     .tile, .panel, .btn-pill, .seg, .report__done, .doc--card, .match-card, .shelf__status button::after) {
   --text: var(--t-ink);
   --text-strong: var(--t-ink-strong);
   --text-muted: var(--t-ink-muted);
@@ -133,6 +133,12 @@ html[data-theme] .doc--card :is(.seg, .report__done) {
   --text-muted: var(--t-text-muted);
   --fog: var(--t-text-muted);
   color: var(--text);
+}
+/* ...and so is the number tip on the Community growth chart */
+html[data-theme] .line__tip {
+  --text: var(--t-text);
+  --text-strong: var(--t-text-strong);
+  --text-muted: var(--t-text-muted);
 }
 /* nav, phone tab bar and footer */
 html[data-theme] :is(.nav, .tabbar) {
@@ -159,13 +165,13 @@ html[data-theme] .footer {
 /* things that sit on the accent colour */
 html[data-theme] :is(.btn-gold, .messages li:not(.error)) { color: var(--t-on-accent); }
 
-/* homepage book cards have their own card colour in every theme */
-html[data-theme] .home-shelves .book-card { background: var(--t-card); color: var(--t-card-ink); }
-html[data-theme] .home-shelves .book-card .cover--ink { border-color: var(--t-card-ink); color: var(--t-card-ink); }
+/* homepage and search book cards have their own card colour in every theme */
+html[data-theme] .book-card { background: var(--t-card); color: var(--t-card-ink); }
+html[data-theme] .book-card .cover--ink { border-color: var(--t-card-ink); color: var(--t-card-ink); }
 /* the catalog rating on those cards follows the card's text colour (white would vanish on light cards) */
-html[data-theme] .home-shelves .book-card__rating { color: inherit; }
+html[data-theme] .book-card__rating { color: inherit; }
 
 /* hover colours that were hard-coded for the default look */
-html[data-theme] .home-shelves .book-card:hover { background: color-mix(in srgb, var(--t-card) 90%, white); }
-html[data-theme] .tbr-card:hover { background: color-mix(in srgb, var(--t-hero) 90%, white); }
+html[data-theme] .book-card:hover { background: color-mix(in srgb, var(--t-card) 90%, white); }
+html[data-theme] :is(.tbr-card, .match-card, .tile--link):hover { background: color-mix(in srgb, var(--t-hero) 90%, white); }
 html[data-theme] .cover:has(img) { background: color-mix(in srgb, var(--t-panel) 80%, black); }

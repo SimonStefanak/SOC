@@ -79,7 +79,7 @@
     <div class="book-info">
       <div class="book__head">
         <h1 class="book__title">{{ book.title }}</h1>
-        <p class="book__author">by {{ book.author }}</p>
+        <p class="book__author">by <a class="book__author-link" href="{% url 'author' book.author %}">{{ book.author }}</a></p>
         {% if book.original_publication_year is not None %}<p class="book__year">({{ book.original_publication_year|pub_year }})</p>{% endif %}
       </div>
 
@@ -114,7 +114,8 @@
 <section class="book-series">
   <div class="container carousel" data-carousel>
     <div class="carousel__head">
-      <h2 class="section__title">More from {{ book.series.name }}</h2>
+      <h2 class="section__title">More from <a class="book__series-link" href="{% url 'series' book.series_id %}">{{ book.series.name }}</a></h2>
+      <a class="link carousel__all" href="{% url 'series' book.series_id %}">See all</a>
       <div class="carousel__nav">
         <button type="button" class="carousel__btn" data-carousel-prev aria-label="Previous books">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
