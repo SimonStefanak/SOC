@@ -8,7 +8,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Window
+from django.db.models.functions import RowNumber
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,11 +19,11 @@ from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
 from .forms import (
-    AccountForm, AvatarForm, CheckedPasswordChangeForm, DeleteAccountForm, MissingBookForm, RegisterForm, ReportForm,
+    AccountForm, AvatarForm, CheckedPasswordChangeForm, CustomListForm, DeleteAccountForm, MissingBookForm, RegisterForm, ReportForm,
     ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, BookGenre, BookList, BookRequest, Genre, Profile, Report, Series, UserBook
+from .models import Book, BookGenre, BookList, BookRequest, CustomList, CustomListItem, Genre, Profile, Report, Series, UserBook
 from .stats import reading_stats
 from .recommend import MIN_TASTE_BOOKS, cached_recommendations
 from .search import find_authors, find_books, find_series, load_books, normalize
@@ -193,6 +194,7 @@ def search_suggest(request):
     authors = [m for m in links if m["kind"] == "author"]
     series = [m for m in links if m["kind"] == "series"]
     books = [{
+        "id": book.pk,            # the list builder needs it (lists.js)
         "title": book.title,
         "author": book.author,
         "year": book.original_publication_year,
@@ -561,6 +563,102 @@ def finished(request):
 @login_required
 def liked(request):
     return _shelf_page(request, "liked")
+
+
+# ---------- The reader's own lists (Lists -> Other) ----------
+
+@login_required
+def my_lists(request):
+    """The "Other" page: a plus card, then every list the reader made, last changed first."""
+    lists = list(request.user.custom_lists.annotate(n=Count("items")))
+    # the first three covers of every list, in one query: number each list's books, keep 1-3
+    covers = {}
+    first_three = (CustomListItem.objects.filter(custom_list__user=request.user, book__image_url__gt="")
+                   .annotate(row=Window(RowNumber(), partition_by=F("custom_list_id"), order_by="position"))
+                   .filter(row__lte=3).select_related("book").order_by("position"))
+    for item in first_three:
+        covers.setdefault(item.custom_list_id, []).append(item.book)
+    cards = [{"url": reverse("my_list", args=[one.pk]), "title": one.name,
+              "subtitle": f"{one.n} book{'' if one.n == 1 else 's'}", "covers": covers.get(one.pk, [])}
+             for one in lists]
+    return render(request, "books/mylists/index.html", {"cards": cards, "shelf_key": "other"})
+
+
+@login_required
+def my_list(request, list_id):
+    """One of the reader's own lists. Someone else's list is a 404, like one that doesn't exist."""
+    custom_list = get_object_or_404(CustomList, pk=list_id, user=request.user)
+    books = [item.book for item in custom_list.items.select_related("book__series")]
+    return render(request, "books/mylists/list.html", {"list": custom_list, "books": books, "shelf_key": "other"})
+
+
+# "From your lists" in the list builder: the shelves a reader can add books from
+LIST_SOURCES = [
+    ("to_read", "Want", {"status": UserBook.Status.TO_READ}, "-added_at"),
+    ("reading", "Reading", {"status": UserBook.Status.READING}, "-added_at"),
+    ("finished", "Finished", {"status": UserBook.Status.READ}, F("date_finished").desc(nulls_last=True)),
+    ("liked", "Liked", {"favorite": True}, F("liked_at").desc(nulls_last=True)),
+]
+
+
+def _list_sources(user, editing=None):
+    """The choices of that dropdown: shelves and own lists that have books, with how many.
+    The list being edited isn't offered to itself."""
+    shelves = [{"value": key, "label": label, "n": user.user_books.filter(**which).count()}
+               for key, label, which, _ in LIST_SOURCES]
+    own = [{"value": one.pk, "label": one.name, "n": one.n}
+           for one in user.custom_lists.exclude(pk=editing).annotate(n=Count("items"))]
+    return {"shelves": [s for s in shelves if s["n"]], "own": [o for o in own if o["n"]]}
+
+
+@login_required
+def list_source(request):
+    """The books of one of the reader's shelves or own lists, for the list builder (lists.js).
+    ?from= is a shelf's key or a list's id. Never more than fit on a list."""
+    wanted = request.GET.get("from", "")
+    shelf = next((s for s in LIST_SOURCES if s[0] == wanted), None)
+    if shelf:
+        rows = request.user.user_books.filter(**shelf[2]).select_related("book").order_by(shelf[3], "-pk")
+    elif wanted.isascii() and wanted.isdigit() and len(wanted) < 12:
+        rows = get_object_or_404(CustomList, pk=int(wanted), user=request.user).items.select_related("book")
+    else:
+        raise Http404("No such list")
+    return JsonResponse({"books": [
+        {"id": row.book.pk, "title": row.book.title, "author": row.book.author,
+         "cover": row.book.small_image_url or row.book.image_url}
+        for row in rows[:CustomList.MAX_BOOKS]]})
+
+
+@login_required
+def edit_my_list(request, list_id=None):
+    """Make a new list, or change one: its name and its books, saved together."""
+    if list_id is None:
+        custom_list = CustomList(user=request.user)
+    else:
+        custom_list = get_object_or_404(CustomList, pk=list_id, user=request.user)
+    old_name = custom_list.name
+    form = CustomListForm(request.POST or None, instance=custom_list)
+    if request.method == "POST":
+        if form.is_valid():
+            saved = form.save()
+            messages.success(request, "List saved.")
+            return redirect("my_list", list_id=saved.pk)
+        # show the picked books again next to the error
+        books = load_books(form.cleaned_data.get("books", []))
+    else:
+        books = [item.book for item in custom_list.items.select_related("book")] if custom_list.pk else []
+    return render(request, "books/mylists/edit.html", {
+        "form": form, "list": custom_list, "old_name": old_name, "books": books, "max_books": CustomList.MAX_BOOKS,
+        "sources": _list_sources(request.user, editing=custom_list.pk)})
+
+
+@login_required
+@require_POST
+def delete_my_list(request, list_id):
+    custom_list = get_object_or_404(CustomList, pk=list_id, user=request.user)
+    custom_list.delete()
+    messages.success(request, "List deleted.")
+    return redirect("my_lists")
 
 
 def _save_entry(form):

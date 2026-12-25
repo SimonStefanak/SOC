@@ -1,0 +1,28 @@
+{% extends "books/base.html" %}
+{% block title %}Your lists{% endblock %}
+
+{% block content %}
+{# Lists -> Other: the reader's own lists (views.my_lists). The plus card comes first. #}
+<section class="shelf-page">
+  <div class="container">
+    <div class="shelf-head">
+      <h1 class="shelf-title">Your lists</h1>
+      <p class="shelf-count">{{ cards|length }} list{{ cards|length|pluralize }}</p>
+    </div>
+    {% include "books/shelf/_switch.html" %}
+
+    <ul class="list-cards list-cards--page">
+      <li>
+        <a class="list-card new-list" href="{% url 'new_my_list' %}">
+          <div class="stack" aria-hidden="true">
+            <div class="cover stack__cover new-list__box"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+          </div>
+          <h2 class="list-card__title">New list</h2>
+          <p class="list-card__meta">Name it and add books</p>
+        </a>
+      </li>
+      {% for card in cards %}<li>{% include "books/lists/_card.html" %}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

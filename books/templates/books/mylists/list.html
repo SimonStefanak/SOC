@@ -1,0 +1,21 @@
+{% extends "books/base.html" %}
+{% block title %}{{ list.name }}{% endblock %}
+
+{% block content %}
+{# One of the reader's own lists (views.my_list), in the order the books were added. #}
+<section class="shelf-page catalog-page">
+  <div class="container">
+    <div class="shelf-head">
+      <h1 class="shelf-title my-list__name">{{ list.name }}</h1>
+      <p class="shelf-count">{{ books|length }} book{{ books|length|pluralize }} · <a class="link" href="{% url 'edit_my_list' list.pk %}">Edit list</a></p>
+    </div>
+    {% include "books/shelf/_switch.html" %}
+
+    {% if books %}
+    {% include "books/catalog/_grid.html" with books=books in_series=False %}
+    {% else %}
+    <p class="shelf-empty">This list is empty. <a class="link" href="{% url 'edit_my_list' list.pk %}">Add some books</a></p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -33,14 +33,17 @@
       <ul class="nav__links">
         {% url 'search' as discover_url %}
         <li><a href="{{ discover_url }}"{% if request.path == discover_url %} aria-current="page"{% endif %}>Discover</a></li>
-        {% url 'to_be_read' as to_read_url %}
-        <li><a href="{{ to_read_url }}"{% if request.path == to_read_url %} aria-current="page"{% endif %}>Want</a></li>
         {% url 'calendar' as calendar_url %}
         <li><a href="{{ calendar_url }}"{% if request.path == calendar_url %} aria-current="page"{% endif %}>Calendar</a></li>
+        {% url 'to_be_read' as to_read_url %}
+        <li><a href="{{ to_read_url }}"{% if request.path == to_read_url %} aria-current="page"{% endif %}>Want</a></li>
         {% url 'finished' as finished_url %}
         <li><a href="{{ finished_url }}"{% if request.path == finished_url %} aria-current="page"{% endif %}>Finished</a></li>
         {% url 'liked' as liked_url %}
         <li><a href="{{ liked_url }}"{% if request.path == liked_url %} aria-current="page"{% endif %}>Liked</a></li>
+        {# the reader's own lists; underlined on every page under /my-lists/ #}
+        {% url 'my_lists' as my_lists_url %}
+        <li><a href="{{ my_lists_url }}"{% if my_lists_url in request.path %} aria-current="page"{% endif %}>Lists</a></li>
         {# admins only: these links aren't even in the page for anyone else (see views.staff_only) #}
         {% if user.is_staff %}
         {% url 'staff_community' as community_url %}{% url 'staff_feedback' as staff_feedback_url %}
@@ -135,8 +138,8 @@
   <nav class="tabbar" aria-label="Sections">
     <a href="{{ home_url }}"{% if request.path == home_url %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-4.6v-5.8H9.1V21H4.5a1 1 0 0 1-1-1z"/></svg></span>Home</a>
     <a href="{{ search_url }}"{% if request.path == search_url %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span>Search</a>
-    {# "Lists" opens the Want list; it stays highlighted on all three lists (Want, Finished, Liked) #}
-    <a href="{{ tab_to_read }}"{% if request.path == tab_to_read or request.path == tab_finished or request.path == tab_liked %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="1.2"/><path d="M13.6 5.2l3.9-1 3.4 14.2-3.9 1z"/></svg></span>Lists</a>
+    {# "Lists" opens the Want list; it stays highlighted on all of them (Want, Finished, Liked, Other) #}
+    <a href="{{ tab_to_read }}"{% if request.path == tab_to_read or request.path == tab_finished or request.path == tab_liked or my_lists_url in request.path %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="1.2"/><path d="M13.6 5.2l3.9-1 3.4 14.2-3.9 1z"/></svg></span>Lists</a>
     <a href="{{ tab_calendar }}"{% if request.path == tab_calendar %} aria-current="page"{% endif %}><span class="tabbar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg></span>Calendar</a>
     {# Profile tab (your avatar picture if you have one); logged-out visitors get "Log in" #}
     {% if user.is_authenticated %}

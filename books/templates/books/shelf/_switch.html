@@ -1,0 +1,7 @@
+{# Phones only: the switch between the lists, under the title of each of them (desktop has them in the top nav). shelf_key says which is open. #}
+<nav class="seg seg--lists" aria-label="Lists">
+  <a href="{% url 'to_be_read' %}"{% if shelf_key == "to_read" %} aria-current="page"{% endif %}>Want</a>
+  <a href="{% url 'finished' %}"{% if shelf_key == "finished" %} aria-current="page"{% endif %}>Finished</a>
+  <a href="{% url 'liked' %}"{% if shelf_key == "liked" %} aria-current="page"{% endif %}>Liked</a>
+  <a href="{% url 'my_lists' %}"{% if shelf_key == "other" %} aria-current="page"{% endif %}>Other</a>
+</nav>

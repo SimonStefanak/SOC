@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Book, BookGenre, BookList, BookListEntry, BookRequest, Genre, Profile, Report, Series, UserBook
+from .models import Book, BookGenre, BookList, BookListEntry, BookRequest, CustomList, Genre, Profile, Report, Series, UserBook
 
 
 class BookGenreInline(admin.TabularInline):
@@ -83,3 +83,10 @@ class BookListAdmin(admin.ModelAdmin):
     list_display = ("title", "slug", "ranked", "order")
     prepopulated_fields = {"slug": ("title",)}
     inlines = [BookListEntryInline]
+
+
+@admin.register(CustomList)
+class CustomListAdmin(admin.ModelAdmin):
+    list_display = ("name", "user", "updated")
+    search_fields = ("name", "user__username")
+    raw_id_fields = ("user",)

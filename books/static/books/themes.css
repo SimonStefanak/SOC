@@ -116,7 +116,8 @@ html[data-theme] ::selection { background: rgb(var(--t-accent-rgb) / 0.55); }
    sits straight on a page keeps the theme's normal text colours.
    Cards, panels and switches are the page/"hero" colour instead, so they use the "ink" colours. */
 html[data-theme] :is(.current, .tbr-card, .theme-card, .review, .review-form textarea.is-saved:not(:focus),
-                     .tile, .panel, .btn-pill, .seg, .report__done, .doc--card, .match-card, .shelf__status button::after) {
+                     .tile, .panel, .btn-pill, .seg, .report__done, .doc--card, .match-card, .shelf__status button::after,
+                     .add, .settings__card, .settings__form, .danger) {
   --text: var(--t-ink);
   --text-strong: var(--t-ink-strong);
   --text-muted: var(--t-ink-muted);
@@ -126,8 +127,10 @@ html[data-theme] :is(.current, .tbr-card, .theme-card, .review, .review-form tex
   --heart: var(--t-ink);
   color: var(--text);   /* text that just inherits must follow the new colour too */
 }
-/* ...the feedback card's switch and "sent" box are dark again inside the lighter card */
-html[data-theme] .doc--card :is(.seg, .report__done) {
+/* ...the dark things inside those lighter cards (switch, "sent" box, drop zone, suggestions, theme tiles).
+   [data-theme] is repeated on purpose: it makes this rule stronger than the one above. */
+html[data-theme][data-theme][data-theme] :is(.doc--card .seg, .doc--card .report__done, .add .report__done, .add .drop, .add .suggest, .add .picker,
+                     .settings__form .theme-card) {
   --text: var(--t-text);
   --text-strong: var(--t-text-strong);
   --text-muted: var(--t-text-muted);

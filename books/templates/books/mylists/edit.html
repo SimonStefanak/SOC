@@ -1,0 +1,83 @@
+{% extends "books/base.html" %}
+{% load static book_extras %}
+{% block title %}{% if list.pk %}Edit {{ old_name }}{% else %}New list{% endif %}{% endblock %}
+
+{% comment %} The list builder (views.edit_my_list, forms.CustomListForm), for a new list and for
+   changing one. Nothing is saved until "Save list": the page sends the name and one hidden
+   "books" field per row. lists.js searches (search_suggest), adds and removes rows. {% endcomment %}
+{% block content %}
+<section class="add-page">
+  <div class="add">
+    <h1 class="add__title">{% if list.pk %}Edit list{% else %}New list{% endif %}</h1>
+
+    {% if form.non_field_errors %}<p class="form-error add__error" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    <form class="builder" id="list-builder" method="post" novalidate data-suggest-url="{% url 'search_suggest' %}" data-max="{{ max_books }}">
+      {% csrf_token %}
+      <div class="field">
+        <label for="list-name">Name</label>
+        <input type="text" id="list-name" name="name" required maxlength="60" autocomplete="off"
+               value="{{ form.name.value|default_if_none:'' }}" placeholder="e.g. Books for the summer"
+               {% if form.name.errors %}aria-invalid="true" aria-describedby="name-error"{% endif %}{% if not list.pk %} autofocus{% endif %}>
+        {% if form.name.errors %}<p class="field__error" id="name-error">{{ form.name.errors|join:" " }}</p>{% endif %}
+      </div>
+
+      <div class="field builder__search">
+        <label for="list-search">Add books</label>
+        {# no name: the search words aren't part of the list #}
+        <input type="search" id="list-search" maxlength="100" autocomplete="off" placeholder="Title, author or series"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="list-suggest">
+        <div class="suggest" id="list-suggest" role="listbox" aria-label="Books to add" hidden></div>
+        <noscript><p class="field__error">Adding books needs JavaScript.</p></noscript>
+      </div>
+
+      {% if sources.shelves or sources.own %}
+      {# the picked list's books open under the dropdown (views.list_source); no name: not saved #}
+      <div class="field">
+        <label for="list-source">Or add from your lists</label>
+        <select class="filters__select" id="list-source" data-url="{% url 'list_source' %}" autocomplete="off">
+          <option value="">Choose a list</option>
+          {% if sources.shelves %}<optgroup label="Your books">
+            {% for s in sources.shelves %}<option value="{{ s.value }}">{{ s.label }} ({{ s.n }})</option>{% endfor %}
+          </optgroup>{% endif %}
+          {% if sources.own %}<optgroup label="Your lists">
+            {% for s in sources.own %}<option value="{{ s.value }}">{{ s.label }} ({{ s.n }})</option>{% endfor %}
+          </optgroup>{% endif %}
+        </select>
+        <div class="picker" id="list-picker" hidden>
+          <div class="picker__head">
+            <span id="picker-count" role="status"></span>
+            <button type="button" class="btn-link" id="picker-all">Add all</button>
+          </div>
+          <ul class="picker__books" id="picker-books"></ul>
+        </div>
+      </div>
+      {% endif %}
+
+      <p class="builder__count" id="list-count" role="status"></p>
+      <ul class="builder__books" id="list-books">
+        {% for book in books %}
+        <li class="builder__row" data-id="{{ book.pk }}">
+          <input type="hidden" name="books" value="{{ book.pk }}">
+          <span class="suggest__cover">{% if book.image_url %}<img src="{{ book.small_image_url|default:book.image_url }}" alt="" loading="lazy">{% endif %}</span>
+          <span class="suggest__text"><span class="suggest__title">{{ book.title }}</span><span class="suggest__meta">{{ book.author }}</span></span>
+          <button type="button" class="builder__remove" aria-label="Remove {{ book.title }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <div class="add__actions">
+        <button type="submit" class="btn-gold">Save list</button>
+        <a class="btn-link" href="{% if list.pk %}{% url 'my_list' list.pk %}{% else %}{% url 'my_lists' %}{% endif %}">Cancel</a>
+        {% if list.pk %}<button type="submit" class="btn-danger builder__delete" form="delete-list">Delete list</button>{% endif %}
+      </div>
+    </form>
+    {% if list.pk %}
+    <form id="delete-list" method="post" action="{% url 'delete_my_list' list.pk %}" data-confirm="Delete “{{ old_name }}”? The books stay on your shelves.">{% csrf_token %}</form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static_v 'books/lists.js' %}" defer></script>
+{% endblock %}

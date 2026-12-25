@@ -33,6 +33,13 @@ urlpatterns = [
     path("to-be-read/", RedirectView.as_view(pattern_name="to_be_read", query_string=True, permanent=True)),
     path("finished/", views.finished, name="finished"),
     path("liked/", views.liked, name="liked"),
+    # the reader's own lists (Lists -> Other)
+    path("my-lists/", views.my_lists, name="my_lists"),
+    path("my-lists/new/", views.edit_my_list, name="new_my_list"),
+    path("my-lists/source/", views.list_source, name="list_source"),
+    path("my-lists/<int:list_id>/", views.my_list, name="my_list"),
+    path("my-lists/<int:list_id>/edit/", views.edit_my_list, name="edit_my_list"),
+    path("my-lists/<int:list_id>/delete/", views.delete_my_list, name="delete_my_list"),
     path("calendar/", views.calendar, name="calendar"),
     path("profile/", views.profile, name="profile"),
     path("profile/edit/", views.edit_profile, name="edit_profile"),

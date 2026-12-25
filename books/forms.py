@@ -1,9 +1,10 @@
 from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
+from django.db import transaction
 
 from .avatars import make_avatar, make_cover
-from .models import Report, UserBook
+from .models import Book, CustomList, CustomListItem, Report, UserBook
 
 
 class ShelfForm(forms.ModelForm):
@@ -172,6 +173,45 @@ class ReportForm(forms.ModelForm):
             cleaned["page_url"] = ""
             self.errors.pop("page_url", None)
         return cleaned
+
+
+class CustomListForm(forms.ModelForm):
+    """Name and books of a reader's own list (new or existing). The page sends one hidden
+    "books" field per book, in list order; `books` ends up as those Book ids, checked."""
+
+    class Meta:
+        model = CustomList
+        fields = ["name"]
+        error_messages = {"name": {"required": "Give your list a name."}}
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        same = CustomList.objects.filter(user=self.instance.user, name__iexact=name).exclude(pk=self.instance.pk)
+        if same.exists():
+            raise forms.ValidationError("You already have a list with that name.")
+        return name
+
+    def clean(self):
+        cleaned = super().clean()
+        sent = self.data.getlist("books")
+        # in order, no repeats, and only books that exist
+        ids = list(dict.fromkeys(int(v) for v in sent if v.isascii() and v.isdigit() and len(v) < 12))
+        if len(ids) > CustomList.MAX_BOOKS:
+            raise forms.ValidationError(f"A list can have up to {CustomList.MAX_BOOKS} books.")
+        known = set(Book.objects.filter(pk__in=ids).values_list("pk", flat=True))
+        cleaned["books"] = [pk for pk in ids if pk in known]
+        if self.instance.pk is None and self.instance.user.custom_lists.count() >= CustomList.MAX_PER_READER:
+            raise forms.ValidationError(f"You can have up to {CustomList.MAX_PER_READER} lists. Delete one first.")
+        return cleaned
+
+    @transaction.atomic
+    def save(self):
+        custom_list = super().save()
+        custom_list.items.all().delete()
+        CustomListItem.objects.bulk_create(
+            CustomListItem(custom_list=custom_list, book_id=pk, position=i)
+            for i, pk in enumerate(self.cleaned_data["books"], start=1))
+        return custom_list
 
 
 class MissingBookForm(forms.Form):

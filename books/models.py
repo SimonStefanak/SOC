@@ -305,3 +305,39 @@ class BookListEntry(models.Model):
 
     def __str__(self):
         return f"{self.book_list}: {self.position}. {self.title}"
+
+
+class CustomList(models.Model):
+    """A list a reader made and named themselves (Lists -> Other). Only its owner sees it."""
+
+    NAME_MAX_LENGTH = 60
+    MAX_PER_READER = 100
+    MAX_BOOKS = 500
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="custom_lists")
+    name = models.CharField(max_length=NAME_MAX_LENGTH)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+    books = models.ManyToManyField(Book, through="CustomListItem", related_name="custom_lists")
+
+    class Meta:
+        ordering = ["-updated"]
+        constraints = [models.UniqueConstraint(fields=["user", "name"], name="unique_custom_list_name")]
+
+    def __str__(self):
+        return f"{self.name} ({self.user})"
+
+
+class CustomListItem(models.Model):
+    """One book on a reader's own list; position is its place, from 1."""
+
+    custom_list = models.ForeignKey(CustomList, on_delete=models.CASCADE, related_name="items")
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="custom_list_items")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["custom_list", "book"], name="unique_custom_list_book")]
+
+    def __str__(self):
+        return f"{self.position}. {self.book}"

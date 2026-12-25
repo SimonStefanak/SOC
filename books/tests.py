@@ -1461,3 +1461,126 @@ class AuthorAndSeriesPageTests(TestCase):
         page = self.client.get(reverse("book", args=[self.first.pk]))
         self.assertContains(page, f'href="{reverse("author", args=["Ursula K. Le Guin"])}"')
         self.assertContains(page, f'href="{reverse("series", args=[self.saga.pk])}"')
+
+
+class MyListsTests(TestCase):
+    """Lists -> Other: the reader's own lists."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("ann", "ann@example.com", "s3cret-pass-123")
+        self.other = User.objects.create_user("bob", "bob@example.com", "s3cret-pass-123")
+        self.books = [Book.objects.create(title=f"Title {i}", author="A", image_url=f"https://example.com/{i}.jpg")
+                      for i in range(5)]
+        self.client.force_login(self.user)
+
+    def make(self, name="Summer", books=(), user=None):
+        from .models import CustomList, CustomListItem
+        one = CustomList.objects.create(user=user or self.user, name=name)
+        for i, b in enumerate(books, start=1):
+            CustomListItem.objects.create(custom_list=one, book=b, position=i)
+        return one
+
+    def titles(self, one):
+        return [item.book.title for item in one.items.select_related("book")]
+
+    def test_nav_and_switch(self):
+        page = self.client.get(reverse("finished"))
+        for name, label in [("to_be_read", "Want"), ("liked", "Liked"), ("my_lists", "Lists")]:      # desktop nav
+            self.assertContains(page, f'<li><a href="{reverse(name)}">{label}</a></li>', html=True)
+        self.assertContains(page, f'<a href="{reverse("finished")}" aria-current="page">Finished</a>', html=True)
+        self.assertContains(page, f'<a href="{reverse("my_lists")}">Other</a>', html=True)           # phone switch
+        page = self.client.get(reverse("new_my_list"))
+        self.assertContains(page, f'<li><a href="{reverse("my_lists")}" aria-current="page">Lists</a></li>', html=True)
+
+    def test_create_keeps_order_and_ignores_repeats_and_junk(self):
+        from .models import CustomList
+        a, b = self.books[3], self.books[1]
+        response = self.client.post(reverse("new_my_list"), {
+            "name": "  For   the summer ", "books": [a.pk, b.pk, a.pk, "x", "999999", "9" * 40, "²"]})
+        one = CustomList.objects.get()
+        self.assertRedirects(response, reverse("my_list", args=[one.pk]))
+        self.assertEqual((one.name, one.user), ("For the summer", self.user))
+        self.assertEqual(self.titles(one), ["Title 3", "Title 1"])
+
+    def test_name_is_needed_and_unique_per_reader(self):
+        from .models import CustomList
+        self.make("Summer", user=self.other)
+        page = self.client.post(reverse("new_my_list"), {"name": " ", "books": [self.books[0].pk]})
+        self.assertContains(page, "Give your list a name.")
+        self.assertContains(page, f'name="books" value="{self.books[0].pk}"')     # picked books aren't lost
+        self.client.post(reverse("new_my_list"), {"name": "Summer"})              # someone else's name is fine
+        self.assertEqual(self.user.custom_lists.count(), 1)
+        self.assertContains(self.client.post(reverse("new_my_list"), {"name": "SUMMER"}), "already have a list")
+        self.assertEqual(CustomList.objects.count(), 2)
+
+    def test_edit_changes_name_and_books(self):
+        one = self.make(books=self.books[:3])
+        self.assertContains(self.client.get(reverse("edit_my_list", args=[one.pk])), 'name="books"', count=3)
+        self.client.post(reverse("edit_my_list", args=[one.pk]),
+                         {"name": "Summer", "books": [self.books[2].pk, self.books[4].pk]})
+        self.assertEqual(self.titles(one), ["Title 2", "Title 4"])
+
+    def test_limits(self):
+        from .models import CustomList
+        from unittest import mock
+        with mock.patch.object(CustomList, "MAX_BOOKS", 2), mock.patch.object(CustomList, "MAX_PER_READER", 1):
+            page = self.client.post(reverse("new_my_list"), {"name": "Big", "books": [b.pk for b in self.books]})
+            self.assertContains(page, "up to 2 books")
+            one = self.make()
+            self.assertContains(self.client.post(reverse("new_my_list"), {"name": "Second"}), "up to 1 lists")
+            self.client.post(reverse("edit_my_list", args=[one.pk]), {"name": "Renamed"})    # editing still works
+        self.assertEqual([x.name for x in self.user.custom_lists.all()], ["Renamed"])
+
+    def test_overview_shows_only_my_lists_with_three_covers(self):
+        self.make("Mine", self.books)
+        self.make("Empty")
+        self.make("Secret", self.books, user=self.other)
+        page = self.client.get(reverse("my_lists"))
+        self.assertContains(page, reverse("new_my_list"))
+        self.assertNotContains(page, "Secret")
+        cards = {c["title"]: c for c in page.context["cards"]}
+        self.assertEqual([b.title for b in cards["Mine"]["covers"]], ["Title 0", "Title 1", "Title 2"])
+        self.assertEqual((cards["Mine"]["subtitle"], cards["Empty"]["subtitle"]), ("5 books", "0 books"))
+
+    def test_someone_elses_list_is_a_404(self):
+        from .models import CustomList
+        theirs = self.make(user=self.other)
+        for name in ("my_list", "edit_my_list"):
+            self.assertEqual(self.client.get(reverse(name, args=[theirs.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("edit_my_list", args=[theirs.pk]), {"name": "Hacked"}).status_code, 404)
+        self.assertEqual(self.client.post(reverse("delete_my_list", args=[theirs.pk])).status_code, 404)
+        self.assertTrue(CustomList.objects.filter(pk=theirs.pk, name="Summer").exists())
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("my_lists")).status_code, 302)
+
+    def test_delete_needs_post_and_keeps_shelves(self):
+        UserBook.objects.create(user=self.user, book=self.books[0], status="read")
+        one = self.make(books=self.books[:1])
+        self.assertEqual(self.client.get(reverse("delete_my_list", args=[one.pk])).status_code, 405)
+        self.assertRedirects(self.client.post(reverse("delete_my_list", args=[one.pk])), reverse("my_lists"))
+        self.assertEqual((self.user.custom_lists.count(), self.user.user_books.count()), (0, 1))
+
+    def test_builder_offers_shelves_and_own_lists_with_books(self):
+        UserBook.objects.create(user=self.user, book=self.books[0], status="read", favorite=True)
+        UserBook.objects.create(user=self.other, book=self.books[1], status="to_read")
+        one, two = self.make("One", self.books[:2]), self.make("Two", self.books[:3])
+        self.make("Empty")
+        self.make("Secret", self.books, user=self.other)
+        sources = self.client.get(reverse("edit_my_list", args=[one.pk])).context["sources"]
+        self.assertEqual([(s["value"], s["n"]) for s in sources["shelves"]], [("finished", 1), ("liked", 1)])
+        self.assertEqual(sources["own"], [{"value": two.pk, "label": "Two", "n": 3}])     # not itself, not empty
+
+    def test_list_source_gives_only_my_books(self):
+        for book, status, liked in [(self.books[0], "read", True), (self.books[1], "to_read", False),
+                                    (self.books[2], "reading", False)]:
+            UserBook.objects.create(user=self.user, book=book, status=status, favorite=liked)
+        UserBook.objects.create(user=self.other, book=self.books[3], status="read", favorite=True)
+        mine, theirs = self.make("One", [self.books[4], self.books[0]]), self.make(user=self.other)
+        def titles(value):
+            response = self.client.get(reverse("list_source"), {"from": value})
+            return [b["title"] for b in response.json()["books"]] if response.status_code == 200 else response.status_code
+        self.assertEqual([titles(v) for v in ("to_read", "reading", "finished", "liked", mine.pk)],
+                         [["Title 1"], ["Title 2"], ["Title 0"], ["Title 0"], ["Title 4", "Title 0"]])
+        self.assertEqual([titles(v) for v in (theirs.pk, "", "nope", "9" * 40)], [404] * 4)
+        self.client.logout()
+        self.assertEqual(titles("liked"), 302)
