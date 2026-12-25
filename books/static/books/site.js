@@ -40,10 +40,6 @@
     }
     box.addEventListener("input", update);
     update();
-    // "New review" empties the box from script, which fires no "input" event
-    document.addEventListener("click", function (e) {
-      if (e.target.closest("[data-review-new]")) setTimeout(update, 0);
-    });
   });
 
   /* Feedback: the message label and hint follow the chosen type (the wording lives

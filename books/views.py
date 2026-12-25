@@ -8,13 +8,16 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q, Window
+from django.db import transaction
+from django.db.models import Count, Exists, F, OuterRef, Q, Window
 from django.db.models.functions import RowNumber
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
+from django.utils.text import Truncator
 from django.utils.dateformat import format as format_date
 from django.views.decorators.http import require_POST
 
@@ -23,10 +26,11 @@ from .forms import (
     ReviewForm, ShelfForm,
     clean_review,
 )
-from .models import Book, BookGenre, BookList, BookRequest, CustomList, CustomListItem, Genre, Profile, Report, Series, UserBook
+from .models import Book, BookGenre, BookList, BookRequest, CustomList, CustomListItem, Genre, PastReview, Profile, Report, ReviewLike, Series, UserBook
 from .stats import reading_stats
 from .recommend import MIN_TASTE_BOOKS, cached_recommendations
 from .search import find_authors, find_books, find_series, load_books, normalize
+from .review_rank import by_relevance
 from .rankings import best_in_genre, genre_covers, rank_scores, top_100
 
 
@@ -704,6 +708,92 @@ def _series_order(book):
     return (2, 0.0, book.title)
 
 
+REVIEWS_SHOWN = 3         # review bubbles on a book page
+REVIEWS_PER_PAGE = 20     # on the page with all of them
+EXCERPT_LENGTH = 240      # longer reviews are shortened on the book page
+
+
+def _reviews_of(book, user):
+    """Every written review of a book, most relevant first (review_rank.py), with its likes and whether `user` liked it."""
+    reviews = (
+        book.user_books.exclude(review_text__isnull=True)
+        .exclude(review_text="")
+        .select_related("user", "user__profile")   # profile: the reviewer's picture
+        .prefetch_related("past_reviews")          # opens under the bubble
+        .annotate(likes=Count("review_likes"))
+    )
+    if user.is_authenticated:
+        reviews = reviews.annotate(liked=Exists(ReviewLike.objects.filter(review=OuterRef("pk"), user=user)))
+        return by_relevance(reviews, reader=user)
+    return by_relevance(reviews)
+
+
+def _excerpt(text):
+    """The start of a review that is too long (or has too many lines) for a small bubble;
+    "" when it fits as it is."""
+    if len(text) <= EXCERPT_LENGTH and text.count("\n") <= 4:
+        return ""
+    return Truncator(" ".join(text.split())).chars(EXCERPT_LENGTH)
+
+
+def _shown_reviews(book, user):
+    """What a book page lists: the first three reviews (your own is on top), plus one that
+    fades out over "Show more" (book_reviews has them all)."""
+    reviews = list(_reviews_of(book, user)[:REVIEWS_SHOWN + 1])
+    for review in reviews:
+        review.excerpt = _excerpt(review.review_text)
+    peek = reviews.pop() if len(reviews) > REVIEWS_SHOWN else None
+    return {"reviews": reviews, "peek": peek}
+
+
+def _save_review(form, old_text, editing):
+    """Save the book form with its review. A new text replaces the shown review, and the old one
+    is kept as a PastReview; with `editing` the shown review itself is changed. An empty box
+    leaves the review as it is (delete_review removes it)."""
+    entry = form.instance
+    with transaction.atomic():
+        if not entry.review_text:
+            entry.review_text = old_text
+        elif old_text and not editing and entry.review_text != old_text:
+            PastReview.objects.create(entry=entry, text=old_text, likes=entry.review_likes.count(),
+                                      written_at=entry.reviewed_at or entry.updated_at)
+            entry.review_likes.all().delete()     # likes and the pin were for the old text
+            entry.review_featured = False
+        return _save_entry(form)
+
+
+@login_required
+@require_POST
+def delete_review(request, review_id):
+    """"Delete" on your own review. With `past` it removes that earlier review; otherwise the
+    shown one, and the newest earlier review takes its place."""
+    entry = get_object_or_404(UserBook, pk=review_id, user=request.user)
+    if "past" in request.POST:
+        past = request.POST["past"]
+        get_object_or_404(entry.past_reviews, pk=past if past.isdecimal() else 0).delete()
+    else:
+        with transaction.atomic():
+            previous = entry.past_reviews.first()
+            entry.review_likes.all().delete()
+            # update() and not save(): the older text keeps the date it was written
+            UserBook.objects.filter(pk=entry.pk).update(
+                review_text=previous.text if previous else None,
+                reviewed_at=previous.written_at if previous else None,
+                review_featured=False,
+            )
+            if previous:
+                previous.delete()
+    messages.success(request, "Review deleted.")
+    return _back(request, reverse("book", args=[entry.book_id]) + "#reviews")
+
+
+def book_reviews(request, book_id):
+    """"Show more" on a book page: all its reviews in full, your own included."""
+    book = get_object_or_404(Book, pk=book_id)
+    page = Paginator(_reviews_of(book, request.user), REVIEWS_PER_PAGE).get_page(request.GET.get("page"))
+    return render(request, "books/book/reviews.html", {"book": book, "page": page})
+
+
 def book(request, book_id):
     book = get_object_or_404(Book, pk=book_id)
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
@@ -720,13 +810,22 @@ def book(request, book_id):
 
         # Card controls save in the background (ShelfForm, review text untouched);
         # the "Save review" button posts everything (ReviewForm).
-        form_class = ShelfForm if is_ajax else ReviewForm
+        with_review = not is_ajax or "review_text" in request.POST
+        form_class = ReviewForm if with_review else ShelfForm
+        old_text = entry.review_text if entry else None
         form = form_class(request.POST, instance=entry or UserBook(user=request.user, book=book))
 
         if form.is_valid():
-            status = _save_entry(form)
+            if with_review:
+                status = _save_review(form, old_text, editing=request.POST.get("edit") == "1")
+            else:
+                status = _save_entry(form)
             if is_ajax:
-                return JsonResponse({"ok": True, "status": status})
+                answer = {"ok": True, "status": status}
+                if with_review:      # script.js puts the new list in and slides your review over
+                    answer["html"] = render_to_string(
+                        "books/book/_review_list.html", {"book": book, **_shown_reviews(book, request.user)}, request)
+                return JsonResponse(answer)
             messages.success(request, "Review saved.")
             return redirect("book", book_id=book.pk)
 
@@ -744,15 +843,6 @@ def book(request, book_id):
     else:
         dates_step = "start"
 
-    reviews = (
-        book.user_books.exclude(review_text__isnull=True)
-        .exclude(review_text="")
-        .select_related("user", "user__profile")   # profile: the reviewer's picture
-        .order_by("-updated_at")
-    )
-    if request.user.is_authenticated:
-        reviews = reviews.exclude(user=request.user)  # your own review is in the form
-
     series_books = []
     if book.series_id:
         series_books = sorted(book.series.books.exclude(pk=book.pk), key=_series_order)
@@ -763,8 +853,32 @@ def book(request, book_id):
         "genres": book.genres.order_by("-bookgenre__tag_count")[:3],
         "entry": entry,
         "dates_step": dates_step,
-        "reviews": reviews,
+        # "Edit" on your own review (without JavaScript, or from the page with all reviews)
+        "editing": bool(request.GET.get("edit") and entry and entry.review_text),
+        **_shown_reviews(book, request.user),
     })
+
+
+@login_required
+@require_POST
+def like_review(request, review_id):
+    """The heart under a review. The page says which way (on=true or false), so a double
+    click or a second tab can't flip it back. Your own review can't be liked."""
+    review = get_object_or_404(UserBook.objects.exclude(review_text=None).exclude(review_text=""), pk=review_id)
+    if review.user_id == request.user.pk:
+        return JsonResponse({"ok": False, "errors": ["You can't like your own review."]}, status=400)
+    liked = request.POST.get("on") == "true"
+    if liked:
+        ReviewLike.objects.get_or_create(user=request.user, review=review)
+    else:
+        ReviewLike.objects.filter(user=request.user, review=review).delete()
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True, "liked": liked, "likes": review.review_likes.count()})
+    # without JavaScript: back to the review on the page the heart was clicked on
+    next_url = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        next_url = reverse("book_reviews", args=[review.book_id]) + f"#review-{review.pk}"
+    return redirect(next_url)
 
 
 # ---------- Calendar ----------

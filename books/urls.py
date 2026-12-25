@@ -9,6 +9,9 @@ urlpatterns = [
     path("book/<int:book_id>/finish/", views.finish_book, name="finish_book"),
     path("book/<int:book_id>/start/", views.start_book, name="start_book"),
     path("book/<int:book_id>/quick/", views.quick_update, name="quick_update"),
+    path("book/<int:book_id>/reviews/", views.book_reviews, name="book_reviews"),
+    path("review/<int:review_id>/like/", views.like_review, name="like_review"),
+    path("review/<int:review_id>/delete/", views.delete_review, name="delete_review"),
     path("search/", views.search, name="search"),
     path("search/suggest/", views.search_suggest, name="search_suggest"),
     # an author's books ("path" so names with a slash still work) and a series' books

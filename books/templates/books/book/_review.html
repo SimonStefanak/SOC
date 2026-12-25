@@ -1,0 +1,66 @@
+{% load book_extras %}
+{% comment %} One review bubble (book page and the page with all reviews). r.excerpt: set by the view
+   when a long text is shortened; "Read more" then leads to the whole one. {% endcomment %}
+{% with past=r.past_reviews.all own=r.own %}
+<li class="review{% if past %} review--more{% endif %}{% if own %} review--own{% endif %}" id="review-{{ r.pk }}">
+  <div class="review__head">
+    <strong class="review__name">
+      <span class="avatar avatar--sm" aria-hidden="true">{% if r.user.profile.avatar %}<img src="{{ r.user.profile.avatar.url }}" alt="" loading="lazy">{% else %}<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>
+      <span class="review__who">{{ r.user.get_full_name|default:r.user.username }}</span>
+    </strong>
+    {% if r.rating %}<span class="stars" style="--rating: {{ r.rating|rating_num }}" role="img" aria-label="{{ r.rating|rating_num }} out of 5 stars"></span>{% endif %}
+    <span class="review__date">{% if r.review_featured %}Pinned · {% endif %}<time datetime="{{ r.reviewed_at|date:'Y-m-d' }}">{{ r.reviewed_at|date:"j M Y" }}</time></span>
+  </div>
+  {% if r.excerpt %}<p>{{ r.excerpt }} <a class="link" href="{% url 'book_reviews' r.book_id %}#review-{{ r.pk }}" aria-label="Read the whole review">Read more</a></p>
+  {% else %}<p>{{ r.review_text|linebreaksbr }}</p>{% endif %}
+  {# script.js saves the heart in the background; without JavaScript the form just posts #}
+  {% if own %}
+  <div class="review__own">
+    <span class="review__likes">Your review · {{ r.likes }} like{{ r.likes|pluralize }}</span>
+    {# data-text: the whole text for the box, as it was typed (script.js) #}
+    <a class="link-button" href="{% url 'book' r.book_id %}?edit=1#reviews" data-review-edit data-text="{{ r.review_text }}">Edit</a>
+    <form method="post" action="{% url 'delete_review' r.pk %}" data-review-delete>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}#reviews">
+      <button type="submit" class="link-button">Delete</button>
+    </form>
+  </div>
+  {% elif user.is_authenticated %}
+  <form class="review__like" method="post" action="{% url 'like_review' r.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}#review-{{ r.pk }}">
+    <button type="submit" class="like" name="on" value="{% if r.liked %}false{% else %}true{% endif %}" aria-pressed="{% if r.liked %}true{% else %}false{% endif %}" aria-label="Like the review by {{ r.user.get_full_name|default:r.user.username }}"><svg aria-hidden="true"><use href="#i-heart"/></svg></button>
+    <span class="review__likes" role="status">{{ r.likes }} like{{ r.likes|pluralize }}</span>
+  </form>
+  {% else %}
+  <div class="review__like">
+    <a class="like" href="{% url 'login' %}?next={{ request.path|urlencode }}" aria-label="Log in to like this review" title="Log in to like this review"><svg aria-hidden="true"><use href="#i-heart"/></svg></a>
+    <span class="review__likes">{{ r.likes }} like{{ r.likes|pluralize }}</span>
+  </div>
+  {% endif %}
+  {# earlier reviews by the same reader; script.js opens them on a click anywhere on the bubble #}
+  {% if past %}
+  <details class="review__past">
+    <summary>{{ past|length }} earlier review{{ past|length|pluralize }}</summary>
+    <ul>
+      {% for old in past %}
+      <li>
+        <div class="review__own">
+          <span class="review__likes"><time datetime="{{ old.written_at|date:'Y-m-d' }}">{{ old.written_at|date:"j M Y" }}</time>{% if old.likes %} · {{ old.likes }} like{{ old.likes|pluralize }}{% endif %}</span>
+          {% if own %}
+          <form method="post" action="{% url 'delete_review' r.pk %}" data-review-delete>
+            {% csrf_token %}
+            <input type="hidden" name="past" value="{{ old.pk }}">
+            <input type="hidden" name="next" value="{{ request.path }}#reviews">
+            <button type="submit" class="link-button" aria-label="Delete the review from {{ old.written_at|date:'j M Y' }}">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+        <p>{{ old.text|linebreaksbr }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</li>
+{% endwith %}

@@ -141,6 +141,11 @@ class UserBook(models.Model):
         validators=[MinValueValidator(Decimal("0.5")), MaxValueValidator(Decimal("5")), validate_half_star],
     )  # 0.5-5 stars, in half stars
     review_text = models.TextField(null=True, blank=True)
+    # when the text was written or last changed (set in save); updated_at also moves on shelf changes
+    reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    review_featured = models.BooleanField(
+        "featured review", default=False, help_text="Pinned: shown above all other reviews of the book.",
+    )
     date_started = models.DateField(null=True, blank=True)
     date_finished = models.DateField(null=True, blank=True)
     # pages in the reader's own copy (editions differ, so the reader types it in);
@@ -165,7 +170,57 @@ class UserBook(models.Model):
             self.liked_at = timezone.now()
         elif not self.favorite:
             self.liked_at = None
+        self._date_review(kwargs)
         super().save(*args, **kwargs)
+        # no review any more: its likes go too, so a later review starts from zero
+        if not self.review_text:
+            self.review_likes.all().delete()
+
+    def _date_review(self, save_kwargs):
+        """reviewed_at follows the text: a new or changed text gets the time now, any other
+        change leaves it alone. Without a text there is no date and nothing to feature."""
+        fields = save_kwargs.get("update_fields")
+        if fields is not None and "review_text" not in fields:
+            return
+        if not self.review_text:
+            self.reviewed_at, self.review_featured = None, False
+        else:
+            old = UserBook.objects.filter(pk=self.pk).values_list("review_text", flat=True).first() if self.pk else None
+            # browsers send line breaks as \r\n: that alone is not a change
+            if old and old.splitlines() != self.review_text.splitlines() or not self.reviewed_at:
+                self.reviewed_at = timezone.now()
+        if fields is not None:
+            save_kwargs["update_fields"] = {*fields, "reviewed_at", "review_featured"}
+
+
+class PastReview(models.Model):
+    """A reader's earlier review of a book. The newest one is always UserBook.review_text; writing
+    another moves the old one here (views.book), and it opens under the newest one's bubble."""
+
+    entry = models.ForeignKey(UserBook, on_delete=models.CASCADE, related_name="past_reviews")
+    text = models.TextField()
+    written_at = models.DateTimeField()
+    likes = models.PositiveIntegerField(default=0)     # how many it had when it was replaced
+
+    class Meta:
+        ordering = ["-written_at", "-pk"]
+
+    def __str__(self):
+        return f"Earlier review: {self.entry}"
+
+
+class ReviewLike(models.Model):
+    """A reader liked another reader's review (the review is the UserBook's review_text)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_likes")
+    review = models.ForeignKey(UserBook, on_delete=models.CASCADE, related_name="review_likes")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "review"], name="unique_review_like")]
+
+    def __str__(self):
+        return f"{self.user} likes {self.review}"
 
 
 def avatar_path(profile, filename):

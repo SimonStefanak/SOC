@@ -1,0 +1,17 @@
+{% comment %} The review bubbles on a book page. Its own file, because saving a review sends just this
+   part back (views.book) and script.js swaps it in. {% endcomment %}
+<div class="review-list__wrap" id="review-list">
+  {% if reviews %}
+  <ul class="review-list">
+    {% for r in reviews %}{% include "books/book/_review.html" %}{% endfor %}
+    {# the next one fades out over "Show more"; inert = can't be clicked, tabbed to or read out #}
+    {% if peek %}<li class="review review--peek" id="review-{{ peek.pk }}" inert aria-hidden="true">
+      <div class="review__head"><strong class="review__name">{{ peek.user.get_full_name|default:peek.user.username }}</strong></div>
+      <p>{{ peek.excerpt|default:peek.review_text }}</p>
+    </li>{% endif %}
+  </ul>
+  {% if peek %}<a class="link review-list__more" href="{% url 'book_reviews' book.pk %}" aria-label="Show more reviews">Show more</a>{% endif %}
+  {% else %}
+  <p class="reviews__empty">No reviews yet.</p>
+  {% endif %}
+</div>

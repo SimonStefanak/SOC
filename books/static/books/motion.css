@@ -411,3 +411,9 @@ body { text-rendering: optimizeLegibility; }
 .list-card:focus-visible .stack__cover:nth-child(2) { translate: calc(var(--peek) * 1.6) 0; filter: brightness(0.8); }
 .list-card:hover .stack__cover:nth-child(3),
 .list-card:focus-visible .stack__cover:nth-child(3) { translate: calc(var(--peek) * 3.2) 0; filter: brightness(0.6); }
+
+/* reviews swapped in after saving: script.js animates them itself, so no entrance or star fill */
+.review-list__wrap.is-live .review-list > li,
+.review-list__wrap.is-live .stars::after { animation: none; }
+.review__past[open] ul { animation: rise var(--dur-3) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .review__past[open] ul { animation: none; } }

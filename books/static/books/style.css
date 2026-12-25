@@ -572,7 +572,7 @@ main { flex: 1; display: flex; flex-direction: column; }
 .review-form textarea.is-saved:not(:focus):hover { background: color-mix(in srgb, var(--slate) 92%, white); }
 .review-form__hint { margin: 10px 0; font-size: var(--fs-sm); line-height: 16px; }
 
-/* "Save review" on the left, "New review" on the right (once a review is saved, the hint above them is left out) */
+/* "Save review" on the left, "Cancel" (while editing) on the right */
 .review-form__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .review-form .char-count + .review-form__actions { margin-top: 10px; }
 
@@ -582,7 +582,7 @@ main { flex: 1; display: flex; flex-direction: column; }
 .js .char-count { display: block; }
 .char-count.is-near { color: var(--gold); }
 .char-count.is-full { color: var(--danger); }
-.review-form__new {
+.review-form__cancel {
   margin-right: 13px;
   padding: 0;
   border: 0;
@@ -594,7 +594,9 @@ main { flex: 1; display: flex; flex-direction: column; }
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.review-form__new:hover { color: var(--gold); }
+.review-form__cancel[hidden] { display: none; }
+.review-form__cancel:hover { color: var(--gold); }
+.review-form__msg { min-height: 16px; margin: 10px 0 0; font-size: var(--fs-sm); line-height: 16px; color: var(--text-muted); }
 
 .btn-gold {
   align-self: flex-start;
@@ -612,14 +614,16 @@ main { flex: 1; display: flex; flex-direction: column; }
 }
 .btn-gold:hover { filter: brightness(1.06); }
 
-.review-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.review-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 /* grey bubbles on the coal band, light text */
-.review { padding: 20px 20px 23px; background: var(--slate); border-radius: var(--radius-xl); color: var(--text); font-size: var(--fs-body); line-height: 18px; }
-.review__head { display: flex; align-items: center; justify-content: space-between; }
+.review { padding: 12px 16px; background: var(--slate); border-radius: var(--radius-xl); color: var(--text); font-size: var(--fs-body); line-height: 18px; }
+/* one line: name, stars, and the date on the right */
+.review__head { display: flex; align-items: center; gap: 10px; }
 .review__name { font-size: var(--fs-md); font-weight: 700; color: var(--text-strong); }
-.review__date { color: var(--text-muted); }
-.review .stars { margin: 9px 0 12px; color: var(--gold); }
-.review p { margin: 0; }
+.review__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review__date { flex: none; margin-left: auto; font-size: var(--fs-sm); color: var(--text-muted); }
+.review .stars { flex: none; margin: 0; color: var(--gold); }
+.review p { margin: 6px 0 0; overflow-wrap: anywhere; }
 
 /* ---- Django addition: other books in the same series ---- */
 .book-series { background: var(--bg-hero); padding: 0 0 56px; }
@@ -1390,7 +1394,7 @@ a.btn-gold { display: inline-flex; align-items: center; justify-content: center;
 /* small one next to a reviewer's name */
 .avatar--sm { display: inline-grid; width: 24px; height: 24px; margin-right: 8px; vertical-align: middle; }
 .avatar--sm svg { width: 16px; height: 16px; stroke-width: 2; }
-.review__name { display: inline-flex; align-items: center; }
+.review__name { display: inline-flex; align-items: center; min-width: 0; }
 
 /* ---- profile header (same max width as "Recently finished" below it).
         The whole profile is one coal band; a rule in the card colour closes off the header. ---- */
@@ -2438,3 +2442,40 @@ li:not(.nav__staff-item) + .nav__staff-item { padding-left: 20px; border-left: 1
   .nav__links { gap: 12px; }
   li:not(.nav__staff-item) + .nav__staff-item { padding-left: 12px; }
 }
+
+/* likes on reviews: a small heart and the count under the text */
+.review__like { display: flex; align-items: center; gap: 2px; margin: 2px 0 -6px -9px; }
+.review__like .like { width: 34px; height: 32px; margin: 0; }   /* bigger than the heart, easier to tap */
+.review__like .like svg { width: 16px; height: 15px; stroke-width: 2.2; }
+.review__likes { font-size: var(--fs-sm); color: var(--text-muted); }
+.review:target { outline: 2px solid var(--rule); }
+/* your own review: likes, Edit, Delete (also the date line of an earlier review) */
+.review__own { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; }
+.review__own .link-button { font-size: var(--fs-sm); }
+
+/* earlier reviews by the same reader open under the newest one */
+.review--more { cursor: pointer; }
+.review__past { margin-top: 8px; }
+.review__past summary { width: fit-content; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.review--more:hover .review__past summary { color: var(--text-strong); }
+.review__past ul { margin: 8px 0 0; padding: 0; list-style: none; cursor: auto; }
+.review__past li { padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.review__past li:last-child { padding-bottom: 0; }
+.review__past .review__own { margin-top: 0; }
+
+/* a review that was just saved slides over from the form (script.js) */
+.review-list__wrap { position: relative; }
+.review.is-sliding { position: relative; z-index: 2; box-shadow: 0 10px 28px rgb(0 0 0 / 0.45); }
+.review--leaving { position: absolute; inset: 0 0 auto; z-index: 1; list-style: none; pointer-events: none; }
+
+/* book page: three reviews, the next one fading out, and a "Show more" link under it */
+.review-list__wrap { min-width: 0; }
+.review--peek { max-height: 72px; overflow: hidden; -webkit-mask-image: linear-gradient(#000, transparent 90%); mask-image: linear-gradient(#000, transparent 90%); }
+.review-list__more { display: block; width: fit-content; margin: 2px 0 0 auto; padding: 8px 16px; font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+.review-list__more:hover { color: var(--text-strong); }
+
+/* the page with all reviews of a book (book/reviews.html) */
+.reviews-all { max-width: 760px; }
+.reviews-all__head { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+.reviews-all__cover { --cover-w: 64px; }
+.reviews-all__book { margin: 4px 0 0; font-size: var(--fs-body); line-height: 20px; color: var(--text-muted); }

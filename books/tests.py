@@ -1,7 +1,7 @@
 import gzip
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import StringIO
 
@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Book, BookGenre, Genre, Report, UserBook
+from .models import Book, BookGenre, Genre, Report, ReviewLike, UserBook
 
 User = get_user_model()
 
@@ -1584,3 +1584,295 @@ class MyListsTests(TestCase):
         self.assertEqual([titles(v) for v in (theirs.pk, "", "nope", "9" * 40)], [404] * 4)
         self.client.logout()
         self.assertEqual(titles("liked"), 302)
+
+
+class ReviewLikeTests(TestCase):
+    def setUp(self):
+        self.ann, self.bob, self.eve = [User.objects.create_user(n, f"{n}@example.com", "s3cret-pass-123")
+                                        for n in ("ann", "bob", "eve")]
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.review = UserBook.objects.create(user=self.bob, book=self.book, status="read", review_text="Great")
+        self.url = reverse("like_review", args=[self.review.pk])
+        self.client.force_login(self.ann)
+
+    def like(self, on="true"):
+        return self.client.post(self.url, {"on": on}, headers={"x-requested-with": "XMLHttpRequest"})
+
+    def test_like_twice_counts_once_and_unlike(self):
+        changed = self.review.updated_at
+        self.assertEqual(self.like().json(), {"ok": True, "liked": True, "likes": 1})
+        self.assertEqual(self.like().json()["likes"], 1)
+        self.client.force_login(self.eve)
+        self.assertEqual(self.like().json()["likes"], 2)
+        self.assertEqual(self.like("false").json(), {"ok": True, "liked": False, "likes": 1})
+        self.assertEqual(self.like("false").json()["likes"], 1)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.updated_at, changed)          # the review's date stays
+
+    def test_book_page_shows_likes(self):
+        page_url = reverse("book", args=[self.book.pk])
+        self.assertContains(self.client.get(page_url), "0 likes")
+        self.like()
+        page = self.client.get(page_url)
+        self.assertContains(page, "1 like<")
+        self.assertTrue(page.context["reviews"][0].liked)
+        self.client.force_login(self.eve)
+        self.assertFalse(self.client.get(page_url).context["reviews"][0].liked)
+        self.client.force_login(self.bob)
+        self.assertContains(self.client.get(page_url), "Your review · 1 like<")
+        self.client.logout()
+        page = self.client.get(page_url)
+        self.assertContains(page, "Log in to like this review")
+        self.assertNotContains(page, self.url)
+
+    def test_what_cannot_be_liked(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.url, {"on": "true"}).status_code, 302)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.like().status_code, 400)             # your own
+        self.client.force_login(self.ann)
+        empty = UserBook.objects.create(user=self.eve, book=self.book, status="read")
+        self.assertEqual(self.client.post(reverse("like_review", args=[empty.pk]), {"on": "true"}).status_code, 404)
+        self.assertEqual(self.ann.review_likes.count(), 0)
+
+    def test_likes_stay_on_edit_and_go_with_the_review(self):
+        self.like()
+        self.review.review_text = "Great!"
+        self.review.save()
+        self.assertEqual(self.review.review_likes.count(), 1)
+        self.review.review_text = None
+        self.review.save()
+        self.assertEqual(self.review.review_likes.count(), 0)
+
+    def test_works_without_javascript(self):
+        all_reviews = reverse("book_reviews", args=[self.book.pk]) + f"#review-{self.review.pk}"
+        for sent, goes_to in [("", all_reviews), ("https://evil.example/", all_reviews),
+                              (f"/book/{self.book.pk}/#review-{self.review.pk}", f"/book/{self.book.pk}/#review-{self.review.pk}")]:
+            response = self.client.post(self.url, {"on": "true", "next": sent})
+            self.assertRedirects(response, goes_to, fetch_redirect_response=False)
+
+
+class AllReviewsTests(TestCase):
+    """A book page shows three reviews and "Show more"; the rest are on their own page."""
+
+    def setUp(self):
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.page_url, self.all_url = reverse("book", args=[self.book.pk]), reverse("book_reviews", args=[self.book.pk])
+
+    def add(self, n, text=None):
+        user = User.objects.create_user(f"r{n}", f"r{n}@example.com", "s3cret-pass-123")
+        return UserBook.objects.create(user=user, book=self.book, status="read", review_text=text or f"Review number {n}.")
+
+    def test_three_reviews_then_show_more(self):
+        made = [self.add(n) for n in range(3)]
+        page = self.client.get(self.page_url)
+        self.assertEqual(page.context["reviews"], made[::-1])
+        self.assertNotContains(page, "Show more")
+        made += [self.add(3), self.add(4)]
+        page = self.client.get(self.page_url)
+        self.assertEqual((page.context["reviews"], page.context["peek"]), (made[:1:-1], made[1]))
+        self.assertContains(page, f'href="{self.all_url}"')
+        self.assertNotContains(page, "Review number 0.")
+
+    def test_your_own_review_is_on_top(self):
+        made = [self.add(n) for n in range(4)]
+        UserBook.objects.filter(pk=made[2].pk).update(review_featured=True)
+        self.client.force_login(made[0].user)
+        page = self.client.get(self.page_url)
+        self.assertEqual((page.context["reviews"], page.context["peek"]), ([made[0], made[2], made[3]], made[1]))
+        page = self.client.get(self.all_url)
+        self.assertEqual(list(page.context["page"])[0], made[0])
+        self.assertContains(page, "Your review · 0 likes")
+        self.assertNotContains(page, reverse("like_review", args=[made[0].pk]))       # no heart on your own
+        self.assertContains(page, reverse("like_review", args=[made[1].pk]))
+
+    def test_long_reviews_are_short_on_the_book_page_only(self):
+        self.add(0, "word " * 100 + "the very end")
+        self.add(1, "a\nb\nc\nd\ne\nf")
+        page = self.client.get(self.page_url)
+        self.assertContains(page, "Read more", count=2)
+        self.assertNotContains(page, "the very end")
+        page = self.client.get(self.all_url)
+        self.assertContains(page, "the very end")
+        self.assertNotContains(page, "Read more")
+
+    def test_pages_and_missing_books(self):
+        from . import views
+        from unittest import mock
+        self.assertContains(self.client.get(self.all_url), "No reviews yet")
+        [self.add(n) for n in range(3)]
+        with mock.patch.object(views, "REVIEWS_PER_PAGE", 2):
+            self.assertContains(self.client.get(self.all_url + "?page=2"), "Review number 0.")
+        self.assertEqual(self.client.get(reverse("book_reviews", args=[99999])).status_code, 404)
+
+
+class ReviewOrderTests(TestCase):
+    """The most relevant review is on top (review_rank.py)."""
+
+    def setUp(self):
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.n = 0
+
+    def add(self, length=10, status="to_read", rating=None, days=0, books=1, **more):
+        """A review by a new reader who has `books` books, written `days` ago."""
+        self.n += 1
+        user = User.objects.create_user(f"r{self.n}", f"r{self.n}@example.com", "s3cret-pass-123")
+        for i in range(books - 1):
+            UserBook.objects.create(user=user, book=Book.objects.create(title=f"B{self.n}-{i}", author="A"), status="to_read")
+        return UserBook.objects.create(user=user, book=self.book, status=status, rating=rating, review_text="x" * length,
+                                       reviewed_at=timezone.now() - timedelta(days=days), **more)
+
+    def ranked(self):
+        return list(self.client.get(reverse("book_reviews", args=[self.book.pk])).context["page"])
+
+    def score(self, **kw):
+        entry = self.add(**kw)
+        return next(r.score for r in self.ranked() if r.pk == entry.pk)
+
+    def test_points(self):
+        for expected, kw in [
+            (0, {}), (3, {"status": "read"}), (0, {"status": "reading"}), (1, {"rating": 1}),
+            (0, {"length": 39}), (1, {"length": 40}), (1, {"length": 149}), (2, {"length": 150}),
+            (2, {"length": 299}), (3, {"length": 300}), (3, {"length": 3000}),
+            (0, {"books": 4}), (1, {"books": 5}),
+            (0, {"days": 360}), (-1, {"days": 370}), (-3, {"days": 3 * 366}),
+            (8, {"status": "read", "rating": 5, "length": 300, "books": 6}),
+        ]:
+            with self.subTest(kw):
+                self.assertEqual(self.score(**kw), expected)
+
+    def test_a_year_is_full_on_its_day(self):
+        from unittest import mock
+        entry = self.add()
+        UserBook.objects.filter(pk=entry.pk).update(reviewed_at=timezone.make_aware(datetime(2024, 6, 15, 12)))
+        for today, expected in [(date(2025, 6, 14), 0), (date(2025, 6, 15), -1), (date(2026, 1, 1), -1), (date(2026, 7, 1), -2)]:
+            with mock.patch("books.review_rank.timezone.localdate", return_value=today):
+                self.assertEqual(self.ranked()[0].score, expected, today)
+
+    def test_order_on_both_pages(self):
+        old, new = self.add(days=20), self.add(days=2)
+        best = self.add(days=50, status="read", length=300)
+        pinned = self.add(days=800, review_featured=True)
+        expected = [pinned, best, new, old]
+        self.assertEqual(self.ranked(), expected)
+        page = self.client.get(reverse("book", args=[self.book.pk]))
+        self.assertEqual(page.context["reviews"] + [page.context["peek"]], expected)
+        self.assertContains(page, "Pinned ·", count=1)
+
+    def test_only_a_changed_text_gets_a_new_date(self):
+        entry = self.add(days=400, review_featured=True)
+        entry.review_text = "a\nb"
+        entry.save()
+        UserBook.objects.filter(pk=entry.pk).update(reviewed_at=timezone.now() - timedelta(days=400))
+        entry.refresh_from_db()
+        written = entry.reviewed_at
+        self.client.force_login(entry.user)
+        url = reverse("book", args=[self.book.pk])
+        self.client.post(url, {"status": "read", "rating": "4", "review_text": "a\r\nb"})        # same text, new rating
+        entry.refresh_from_db()
+        self.assertEqual((entry.rating, entry.reviewed_at), (4, written))
+        entry.review_text = "Better words"
+        entry.save(update_fields=["review_text"])
+        entry.refresh_from_db()
+        self.assertGreater(entry.reviewed_at, written)
+        self.assertTrue(entry.review_featured)
+        entry.review_text = ""
+        entry.save(update_fields=["review_text"])
+        entry.refresh_from_db()
+        self.assertEqual((entry.reviewed_at, entry.review_featured), (None, False))
+
+    def test_admin_pins_and_unpins(self):
+        review = self.add()
+        empty = self.add(length=0)
+        self.client.force_login(User.objects.create_superuser("boss", "boss@example.com", "s3cret-pass-123"))
+        url = reverse("admin:books_userbook_changelist")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        for action, expected in [("feature_reviews", True), ("unfeature_reviews", False)]:
+            self.client.post(url, {"action": action, "_selected_action": [review.pk, empty.pk]})
+            changed = UserBook.objects.get(pk=review.pk)
+            self.assertEqual((changed.review_featured, changed.updated_at), (expected, review.updated_at))
+            self.assertFalse(UserBook.objects.get(pk=empty.pk).review_featured)
+
+
+class SeveralReviewsTests(TestCase):
+    """A reader can review a book again: the newest is shown, the earlier ones open under it."""
+
+    def setUp(self):
+        self.ann, self.bob = [User.objects.create_user(n, f"{n}@example.com", "s3cret-pass-123") for n in ("ann", "bob")]
+        self.book = Book.objects.create(title="Dune", author="Frank Herbert")
+        self.url = reverse("book", args=[self.book.pk])
+        self.client.force_login(self.ann)
+
+    def write(self, text, ajax=True, **more):
+        headers = {"x-requested-with": "XMLHttpRequest"} if ajax else {}
+        return self.client.post(self.url, {"status": "read", "review_text": text, **more}, headers=headers)
+
+    def entry(self):
+        return UserBook.objects.get(user=self.ann, book=self.book)
+
+    def past(self):
+        return [p.text for p in self.entry().past_reviews.all()]
+
+    def test_new_review_replaces_the_shown_one(self):
+        answer = self.write("First try").json()
+        self.assertEqual((answer["ok"], answer["status"]), (True, "read"))
+        self.assertIn("First try", answer["html"])
+        self.assertNotIn("earlier review", answer["html"])
+        first = self.entry()
+        ReviewLike.objects.create(user=self.bob, review=first)
+        UserBook.objects.filter(pk=first.pk).update(review_featured=True)
+        html = self.write("Second try").json()["html"]
+        self.assertIn("1 earlier review<", html)
+        self.write("Third try", ajax=False)
+        entry = self.entry()
+        self.assertEqual((entry.review_text, self.past()), ("Third try", ["Second try", "First try"]))
+        old = entry.past_reviews.last()
+        self.assertEqual((old.likes, old.written_at), (1, first.reviewed_at))
+        self.assertEqual((entry.review_likes.count(), entry.review_featured), (0, False))
+        # everyone can open them, only the author gets Delete
+        self.client.force_login(self.bob)
+        for url in (self.url, reverse("book_reviews", args=[self.book.pk])):
+            page = self.client.get(url)
+            self.assertContains(page, "2 earlier reviews")
+            self.assertContains(page, "First try")
+            self.assertNotContains(page, reverse("delete_review", args=[entry.pk]))
+
+    def test_same_or_empty_text_changes_nothing(self):
+        self.write("First try")
+        self.write("First try")
+        self.write("", rating="4")
+        self.assertEqual((self.entry().review_text, self.entry().rating, self.past()), ("First try", 4, []))
+        # the card's own saves send no review at all
+        self.client.post(self.url, {"status": "reading"}, headers={"x-requested-with": "XMLHttpRequest"})
+        self.assertEqual((self.entry().review_text, self.entry().status), ("First try", "reading"))
+        self.assertEqual(self.write("a" * 3001).status_code, 400)
+        self.assertEqual((self.entry().review_text, self.past()), ("First try", []))
+
+    def test_edit_changes_the_shown_review(self):
+        self.assertNotContains(self.client.get(self.url + "?edit=1"), "Edit your review")     # nothing to edit yet
+        self.write("Frist try")
+        ReviewLike.objects.create(user=self.bob, review=self.entry())
+        self.assertContains(self.client.get(self.url), "Write another review")
+        self.assertContains(self.client.get(self.url + "?edit=1"), "Frist try</textarea>")
+        self.write("First try", edit="1")
+        self.assertEqual((self.entry().review_text, self.past(), self.entry().review_likes.count()), ("First try", [], 1))
+
+    def test_delete(self):
+        for text in ("One", "Two", "Three"):
+            self.write(text)
+        entry = self.entry()
+        url = reverse("delete_review", args=[entry.pk])
+        two, one = entry.past_reviews.all()
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(url).status_code, 404)              # not yours
+        self.client.force_login(self.ann)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {"past": "x"}).status_code, 404)
+        self.assertRedirects(self.client.post(url), self.url + "#reviews", fetch_redirect_response=False)
+        entry = self.entry()                                                   # "Two" is shown again, with its own date
+        self.assertEqual((entry.review_text, entry.reviewed_at, self.past()), ("Two", two.written_at, ["One"]))
+        self.client.post(url, {"past": one.pk})
+        self.assertEqual((self.entry().review_text, self.past()), ("Two", []))
+        self.client.post(url)
+        self.assertEqual((self.entry().review_text, self.entry().reviewed_at, self.entry().status), (None, None, "read"))

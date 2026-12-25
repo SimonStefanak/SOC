@@ -1,0 +1,37 @@
+{% extends "books/base.html" %}
+{% load static book_extras %}
+{% block title %}Reviews of {{ book.title }}{% endblock %}
+
+{% block content %}
+{# Every review of one book in full, most relevant first (views.book_reviews). #}
+<section class="shelf-page">
+  <div class="container reviews-all" id="reviews">
+    <div class="reviews-all__head">
+      <a class="cover reviews-all__cover" href="{% url 'book' book.pk %}" tabindex="-1" aria-hidden="true">{% if book.image_url %}<img src="{{ book.image_url }}" alt="">{% else %}Cover{% endif %}</a>
+      <div>
+        <h1 class="shelf-title">Reviews</h1>
+        <p class="reviews-all__book"><a class="link" href="{% url 'book' book.pk %}">{{ book.title }}</a> by {{ book.author }} · {{ page.paginator.count }} review{{ page.paginator.count|pluralize }}</p>
+      </div>
+    </div>
+
+    {% if page.object_list %}
+    <ul class="review-list">
+      {% for r in page.object_list %}{% include "books/book/_review.html" %}{% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+    <nav class="pager" aria-label="Pages">
+      {% if page.has_previous %}<a class="btn-ghost" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      <span class="pager__info">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn-ghost" href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p class="shelf-empty">No reviews yet. <a class="link" href="{% url 'book' book.pk %}#reviews">Write the first one</a></p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static_v 'books/script.js' %}" defer></script>
+{% endblock %}

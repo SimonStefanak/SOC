@@ -157,16 +157,18 @@
         <input type="hidden" name="rating" id="rating-input" value="{{ entry.rating|rating_num }}">
         <input type="hidden" name="favorite" id="favorite-input" value="{% if entry.favorite %}true{% else %}false{% endif %}">
 
-        <label for="review">Your review</label>
-        {# a saved review shows as a grey bubble until you click in and change it (site.js) #}
-        <textarea id="review" name="review_text" placeholder="What did you think?" maxlength="{{ review_max_length }}" aria-describedby="review-count"{% if entry.review_text %} class="is-saved"{% endif %}>{{ entry.review_text|default_if_none:'' }}</textarea>
+        {# "1" = change the review that is shown; empty = write another one (views._save_review) #}
+        <input type="hidden" name="edit" id="review-edit" value="{% if editing %}1{% endif %}">
+
+        <label for="review">{% if editing %}Edit your review{% elif entry.review_text %}Write another review{% else %}Your review{% endif %}</label>
+        <textarea id="review" name="review_text" placeholder="What did you think?" maxlength="{{ review_max_length }}" aria-describedby="review-count">{% if editing %}{{ entry.review_text }}{% endif %}</textarea>
         {# "123 / 3000", kept up to date by site.js #}
         <p class="char-count" id="review-count" data-count-for="review"></p>
-        {% if not entry.review_text %}<p class="review-form__hint">Your rating comes from the stars above.</p>{% endif %}
         <div class="review-form__actions">
           <button type="submit" class="btn-gold">Save review</button>
-          {% if entry.review_text %}<button type="button" class="review-form__new" data-review-new="review">New review</button>{% endif %}
+          <a class="review-form__cancel" id="review-cancel" href="{{ request.path }}#reviews"{% if not editing %} hidden{% endif %}>Cancel</a>
         </div>
+        <p class="review-form__msg" id="review-msg" role="status"></p>
       </form>
       {% else %}
       <div class="review-form">
@@ -175,26 +177,7 @@
       </div>
       {% endif %}
 
-      {% if reviews %}
-      <ul class="review-list">
-        {% for r in reviews %}
-        <li class="review">
-          <div class="review__head">
-            <strong class="review__name">
-              {# the reviewer's picture, or a small placeholder (a reader without a Profile row just gets the placeholder) #}
-              <span class="avatar avatar--sm" aria-hidden="true">{% if r.user.profile.avatar %}<img src="{{ r.user.profile.avatar.url }}" alt="" loading="lazy">{% else %}<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.6 20.2a6.4 6.4 0 0 1 12.8 0"/></svg>{% endif %}</span>
-              {{ r.user.get_full_name|default:r.user.username }}
-            </strong>
-            <time class="review__date" datetime="{{ r.updated_at|date:'Y-m-d' }}">{{ r.updated_at|date:"j M Y" }}</time>
-          </div>
-          {% if r.rating %}<span class="stars" style="--rating: {{ r.rating|rating_num }}" role="img" aria-label="{{ r.rating|rating_num }} out of 5 stars"></span>{% endif %}
-          <p>{{ r.review_text|linebreaksbr }}</p>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="reviews__empty">No reviews from other readers yet.</p>
-      {% endif %}
+      {% include "books/book/_review_list.html" %}
     </div>
   </div>
 </section>
